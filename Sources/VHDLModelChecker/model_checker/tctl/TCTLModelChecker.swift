@@ -63,6 +63,17 @@ import VHDLKripkeStructures
 /// Verify a Kripke structure against a TCTL specification.
 final class TCTLModelChecker<T> where T: JobStorable {
 
+    /// The result of a job evaluation.
+    private struct JobEvaluation: Sendable {
+
+        /// The invalid results from the verification.
+        let invalidResults: [VerifyStatus]
+
+        /// The valid results from the verification.
+        let results: [VerifyStatus]
+
+    }
+
     /// The store to use for storing pending jobs.
     private let store: T
 
@@ -74,6 +85,26 @@ final class TCTLModelChecker<T> where T: JobStorable {
     /// - Parameter store: The store to use when storing pending jobs.
     init(store: T) {
         self.store = store
+    }
+
+    /// Find valid and invalid results from a verify call.
+    private static func evaluate(
+        expression: TCTLParser.Expression,
+        node: Node,
+        inCycle: Bool,
+        hasInvalidSuccessors: Bool
+    ) async throws -> JobEvaluation {
+        guard !inCycle && hasInvalidSuccessors else {
+            return JobEvaluation(
+                invalidResults: [],
+                results: try expression.verify(currentNode: node, inCycle: inCycle)
+            )
+        }
+        async let invalidResults: [VerifyStatus] = {
+            try expression.verify(currentNode: node, inCycle: true).filter { !$0.isSuccessor }
+        }()
+        async let results = try expression.verify(currentNode: node, inCycle: inCycle)
+        return try await JobEvaluation(invalidResults: invalidResults, results: results)
     }
 
     /// Verify a Kripke structure against a TCTL specification.
@@ -267,21 +298,14 @@ final class TCTLModelChecker<T> where T: JobStorable {
         //     inCycle: \(self.inCycle(job: job, edges: successors))\n\n
         // """)
         // fflush(stdout)
-        let invalidResults: [VerifyStatus]
-        let results: [VerifyStatus]
         let inCycle = self.inCycle(job: job, edges: successors)
+        let evaluation: JobEvaluation
         do {
-            if !inCycle && !invalidSuccessors.isEmpty {
-                invalidResults = (try job.expression.verify(currentNode: node, inCycle: true))
-                    .filter {
-                        !$0.isSuccessor
-                    }
-            } else {
-                invalidResults = []
-            }
-            results = try job.expression.verify(
-                currentNode: node,
-                inCycle: self.inCycle(job: job, edges: successors)
+            evaluation = try await Self.evaluate(
+                expression: job.expression,
+                node: node,
+                inCycle: inCycle,
+                hasInvalidSuccessors: !invalidSuccessors.isEmpty
             )
         } catch let error as VerificationError {
             try await fail(structure: structure, job: job) {
@@ -298,22 +322,22 @@ final class TCTLModelChecker<T> where T: JobStorable {
         } catch let error {
             throw error
         }
-        if !invalidResults.isEmpty {
+        if !evaluation.invalidResults.isEmpty {
             try await createNewJobs(
                 currentJob: job,
                 structure: structure,
-                results: invalidResults,
+                results: evaluation.invalidResults,
                 successors: invalidSuccessors
             )
-            if results.isEmpty {
+            if evaluation.results.isEmpty {
                 return
             }
         }
-        guard results.isEmpty else {
+        guard evaluation.results.isEmpty else {
             try await createNewJobs(
                 currentJob: job,
                 structure: structure,
-                results: results,
+                results: evaluation.results,
                 successors: successors
             )
             return
