@@ -59,7 +59,6 @@ import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
 import VHDLParsing
-import XCTest
 
 // swiftlint:disable file_length
 // swiftlint:disable type_body_length
