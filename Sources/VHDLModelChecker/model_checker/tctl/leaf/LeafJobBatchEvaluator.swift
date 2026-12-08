@@ -187,6 +187,7 @@ actor LeafJobBatchEvaluator: JobBatchEvaluating {
 
 }
 
+/// Constructors for GPU-backed evaluators.
 extension LeafJobBatchEvaluator {
 
     /// Create an evaluator that runs on the GPU.

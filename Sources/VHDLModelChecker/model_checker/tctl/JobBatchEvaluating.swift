@@ -78,6 +78,7 @@ protocol JobBatchEvaluating: Sendable {
 
 }
 
+/// Default behaviour for evaluators.
 extension JobBatchEvaluating {
 
     /// Do nothing.
@@ -88,7 +89,9 @@ extension JobBatchEvaluating {
 /// Evaluates batches of jobs on the CPU with a bounded number of concurrent tasks.
 struct CPUJobBatchEvaluator: JobBatchEvaluating {
 
-    /// The maximum number of requests evaluated concurrently. Values below 2 evaluate serially.
+    /// The maximum number of requests evaluated concurrently.
+    ///
+    /// Values below 2 evaluate serially.
     let maxConcurrency: Int
 
     /// The number of jobs evaluated concurrently.

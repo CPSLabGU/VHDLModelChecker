@@ -88,9 +88,10 @@ struct JobEvaluationRequest: @unchecked Sendable {
             )
         }
         return JobEvaluation(
-            invalidResults: try expression.verify(currentNode: node, inCycle: true).filter {
-                !$0.isSuccessor
-            },
+            invalidResults: try expression.verify(currentNode: node, inCycle: true)
+                .filter {
+                    !$0.isSuccessor
+                },
             results: try expression.verify(currentNode: node, inCycle: inCycle)
         )
     }

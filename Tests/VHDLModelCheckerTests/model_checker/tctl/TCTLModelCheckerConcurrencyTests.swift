@@ -67,7 +67,9 @@ import VHDLParsing
 @Suite
 struct TCTLModelCheckerConcurrencyTests {
 
-    /// The structures used by the cases. These are shared with the other checker suites.
+    /// The structures used by the cases.
+    ///
+    /// These are shared with the other checker suites.
     enum Fixture: String, Sendable {
 
         /// The generated structure from `output.json`.
@@ -121,7 +123,11 @@ struct TCTLModelCheckerConcurrencyTests {
         Case(fixture: .weak, specification: "E x = true W y = true", expected: "passed"),
         // Constraints.
         Case(fixture: .constrainedPassing, specification: "{A G x = true}_{t < 2 us}", expected: "passed"),
-        Case(fixture: .constrainedFailing, specification: "{A G x = true}_{t < 2 us}", expected: "unsatisfied"),
+        Case(
+            fixture: .constrainedFailing,
+            specification: "{A G x = true}_{t < 2 us}",
+            expected: "unsatisfied"
+        ),
         Case(
             fixture: .constrainedPassing,
             specification: "{A G x = true}_{E > 15 uJ, t <= 10 us, t < 2 us}",
@@ -139,6 +145,27 @@ struct TCTLModelCheckerConcurrencyTests {
     private let z = VariableName(rawValue: "z")!
 
     private let state = VariableName(rawValue: "A")!
+
+    /// The name of the case of an error.
+    private static func name(of error: any Error) -> String {
+        guard let error = error as? ModelCheckerError else {
+            return "other"
+        }
+        switch error {
+        case .unsatisfied:
+            return "unsatisfied"
+        case .constraintViolation:
+            return "constraintViolation"
+        case .internalError:
+            return "internalError"
+        case .notSupported:
+            return "notSupported"
+        case .mismatchedConstraints:
+            return "mismatchedConstraints"
+        case .corruptKripkeStructure:
+            return "corruptKripkeStructure"
+        }
+    }
 
     /// Serial and parallel verification agree and match the expected outcome.
     @Test(arguments: cases)
@@ -216,27 +243,6 @@ struct TCTLModelCheckerConcurrencyTests {
         }
     }
 
-    /// The name of the case of an error.
-    private static func name(of error: any Error) -> String {
-        guard let error = error as? ModelCheckerError else {
-            return "other"
-        }
-        switch error {
-        case .unsatisfied:
-            return "unsatisfied"
-        case .constraintViolation:
-            return "constraintViolation"
-        case .internalError:
-            return "internalError"
-        case .notSupported:
-            return "notSupported"
-        case .mismatchedConstraints:
-            return "mismatchedConstraints"
-        case .corruptKripkeStructure:
-            return "corruptKripkeStructure"
-        }
-    }
-
     /// Create the structure for a fixture.
     private func makeStructure(_ fixture: Fixture) -> KripkeStructureIterator {
         switch fixture {
@@ -254,13 +260,17 @@ struct TCTLModelCheckerConcurrencyTests {
     }
 
     /// Create a node.
-    private func node(_ type: NodeType, entry: Bool, x: Bool, y: Bool, z: Bool? = nil) -> Node {
+    private func node(
+        _ type: NodeType,
+        entry: Bool,
+        x: Bool,
+        y: Bool,
+        extra: [VariableName: SignalLiteral] = [:]
+    ) -> Node {
         var properties: [VariableName: SignalLiteral] = [
             self.x: .boolean(value: x), self.y: .boolean(value: y),
         ]
-        if let z {
-            properties[self.z] = .boolean(value: z)
-        }
+        properties.merge(extra) { $1 }
         return Node(
             type: type,
             currentState: state,
@@ -272,11 +282,13 @@ struct TCTLModelCheckerConcurrencyTests {
 
     /// Create a structure with a cycle that cannot be reached from the initial state.
     private func makeWeakStructure() -> KripkeStructureIterator {
-        let initial = node(.read, entry: true, x: true, y: false, z: false)
-        let aNode = node(.write, entry: false, x: true, y: false, z: false)
-        let bNode = node(.read, entry: false, x: true, y: false, z: false)
-        let cNode = node(.read, entry: false, x: false, y: false, z: false)
-        let dNode = node(.write, entry: false, x: true, y: false, z: true)
+        let falseZ: [VariableName: SignalLiteral] = [z: .boolean(value: false)]
+        let trueZ: [VariableName: SignalLiteral] = [z: .boolean(value: true)]
+        let initial = node(.read, entry: true, x: true, y: false, extra: falseZ)
+        let aNode = node(.write, entry: false, x: true, y: false, extra: falseZ)
+        let bNode = node(.read, entry: false, x: true, y: false, extra: falseZ)
+        let cNode = node(.read, entry: false, x: false, y: false, extra: falseZ)
+        let dNode = node(.write, entry: false, x: true, y: false, extra: trueZ)
         return KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode],
@@ -338,3 +350,6 @@ private actor CountingKernel: LeafKernel {
     }
 
 }
+
+// swiftlint:enable force_unwrapping
+// swiftlint:enable missing_docs

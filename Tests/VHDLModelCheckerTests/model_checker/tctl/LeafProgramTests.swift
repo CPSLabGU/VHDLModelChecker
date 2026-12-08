@@ -45,10 +45,10 @@ struct LeafProgramTests {
         var nodes: [Node] = []
         for index in 0..<12 {
             var properties: [VariableName: SignalLiteral] = [:]
-            properties[names[0]] = .boolean(value: index % 2 == 0)
+            properties[names[0]] = .boolean(value: index.isMultiple(of: 2))
             properties[names[1]] = .boolean(value: false)
             properties[names[2]] = .integer(value: index)
-            properties[names[3]] = .bit(value: index % 3 == 0 ? .high : .low)
+            properties[names[3]] = .bit(value: index.isMultiple(of: 3) ? .high : .low)
             properties[names[4]] = .logic(value: logics[index % 4])
             properties[names[5]] = .decimal(value: Double(index) / 2)
             properties[names[6]] = .vector(
@@ -58,7 +58,7 @@ struct LeafProgramTests {
                 Node(
                     type: .read,
                     currentState: states[index % 3],
-                    executeOnEntry: index % 2 == 0,
+                    executeOnEntry: index.isMultiple(of: 2),
                     nextState: states[(index + 1) % 3],
                     properties: properties
                 )
@@ -85,13 +85,18 @@ struct LeafProgramTests {
         }
         for (id, node) in iterator.nodes {
             let value = program.evaluate(node: try #require(table.nodeIndexes[id]), table: table)
-            switch Result { try expression.verify(node: node) }{
-            case .success:
+            var thrown: (any Error)?
+            do {
+                try expression.verify(node: node)
+            } catch {
+                thrown = error
+            }
+            switch thrown {
+            case nil:
                 #expect(value == LeafValue.satisfied || value == LeafValue.unsupported, "\(raw)")
-            case .failure(let error as VerificationError):
-                _ = error
+            case is VerificationError:
                 #expect(value == LeafValue.unsatisfied || value == LeafValue.unsupported, "\(raw)")
-            case .failure:
+            default:
                 #expect(value == LeafValue.error || value == LeafValue.unsupported, "\(raw)")
             }
         }
@@ -239,3 +244,6 @@ private struct FailingKernel: LeafKernel {
     }
 
 }
+
+// swiftlint:enable force_unwrapping
+// swiftlint:enable missing_docs

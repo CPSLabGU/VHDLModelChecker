@@ -261,7 +261,9 @@ struct LeafNodeTable: Sendable {
 /// ``LeafValue/unsupported`` so that the caller can re-evaluate the expression on the CPU.
 struct LeafProgram: Equatable, Hashable, Sendable {
 
-    /// The maximum depth of the evaluation stack. GPU kernels allocate a stack of this size.
+    /// The maximum depth of the evaluation stack.
+    ///
+    /// GPU kernels allocate a stack of this size.
     static let maxStackDepth = 32
 
     /// The instructions of the program.
@@ -271,6 +273,8 @@ struct LeafProgram: Equatable, Hashable, Sendable {
     var instructionCount: Int {
         code.count / 4
     }
+
+    // swiftlint:disable function_body_length
 
     /// Evaluate the program against a node.
     ///
@@ -339,6 +343,13 @@ struct LeafProgram: Equatable, Hashable, Sendable {
         }
         return top == 1 ? stack[0] : LeafValue.error
     }
+
+    // swiftlint:enable function_body_length
+
+}
+
+/// The three-valued logic and comparisons shared by every instruction.
+extension LeafProgram {
 
     /// Negation.
     private static func not(_ value: Int32) -> Int32 {
@@ -681,14 +692,16 @@ actor ReferenceLeafKernel: LeafKernel {
         guard let table else {
             throw ModelCheckerError.internalError
         }
-        return stride(from: 0, to: requests.count, by: 3).map {
-            let start = Int(requests[$0]) * 4
-            let end = start + Int(requests[$0 + 1]) * 4
-            return LeafProgram(code: Array(code[start..<end])).evaluate(
-                node: Int(requests[$0 + 2]),
-                table: table
-            )
-        }
+        return stride(from: 0, to: requests.count, by: 3)
+            .map {
+                let start = Int(requests[$0]) * 4
+                let end = start + Int(requests[$0 + 1]) * 4
+                return LeafProgram(code: Array(code[start..<end]))
+                    .evaluate(
+                        node: Int(requests[$0 + 2]),
+                        table: table
+                    )
+            }
     }
 
 }

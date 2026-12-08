@@ -5,6 +5,8 @@ import VHDLKripkeStructures
 
 @testable import VHDLModelChecker
 
+// swiftlint:disable type_body_length
+
 /// Test in-memory data store.
 @Suite
 struct InMemoryDataStoreTests {
@@ -422,3 +424,5 @@ struct InMemoryDataStoreTests {
     }
 
 }
+
+// swiftlint:enable type_body_length
