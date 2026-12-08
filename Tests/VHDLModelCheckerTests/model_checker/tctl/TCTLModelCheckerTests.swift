@@ -55,10 +55,10 @@
 
 import Foundation
 import TCTLParser
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
 import VHDLParsing
-import XCTest
 
 // swiftlint:disable file_length
 // swiftlint:disable type_body_length
@@ -69,21 +69,21 @@ import XCTest
 // swiftlint:disable function_body_length
 
 /// Test class for ``TCTLModelChecker``.
-final class TCTLModelCheckerTests: XCTestCase {
+@Suite
+struct TCTLModelCheckerTests {
 
     /// The iterator for the kripke structure.
-    lazy var iterator = KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
+    var iterator: KripkeStructureIterator
 
     /// The model checker to use when verifying the specification.
     var checker: TCTLModelChecker<InMemoryDataStore>!
 
     /// Initialise the test data before every test.
-    override func setUp() {
-        super.setUp()
-        iterator = KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
+    init() {
+        self.iterator = KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
         // checker = TCTLModelChecker(store: try! SQLiteJobStore())
         // checker = TCTLModelChecker(store: try! SQLiteJobStore(path: FileManager.default.currentDirectoryPath + "/test.db"))
-        checker = TCTLModelChecker(store: InMemoryDataStore())
+        self.checker = TCTLModelChecker(store: InMemoryDataStore())
     }
 
     // override func tearDown() {
@@ -92,6 +92,7 @@ final class TCTLModelCheckerTests: XCTestCase {
     //     _ = try? manager.removeItem(atPath: manager.currentDirectoryPath + "/test.db")
     // }
 
+    @Test
     func testSimpleAlwaysNext() throws {
         let specRaw = """
             // spec:language VHDL
@@ -99,23 +100,25 @@ final class TCTLModelCheckerTests: XCTestCase {
             A X (currentState /= Initial)
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .unsatisfied = error
-                // case .unsatisfied(let branches, let expression, let base) = error
-            else {
-                XCTFail("Got incorrect error!")
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .unsatisfied = error
+            // case .unsatisfied(let branches, let expression, let base) = error
+        else {
+            Issue.record("Got incorrect error!")
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testSimpleAlwaysGlobal() throws {
         let specRaw = """
             // spec:language VHDL
@@ -123,14 +126,16 @@ final class TCTLModelCheckerTests: XCTestCase {
             A G failureCount < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard let error = $0 as? ModelCheckerError, case .internalError = error else {
-                XCTFail("Got incorrect error!")
-                return
-            }
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
+        guard let error = rawError as? ModelCheckerError, case .internalError = error else {
+            Issue.record("Got incorrect error!")
+            return
         }
     }
 
+    @Test
     func testIncorrectFailureCountAlwaysGlobal() throws {
         let specRaw = """
             // spec:language VHDL
@@ -138,20 +143,22 @@ final class TCTLModelCheckerTests: XCTestCase {
             A G \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .unsatisfied = error
-                // case .unsatisfied(let branches, let expression, let base) = error
-            else {
-                XCTFail("Got incorrect error!")
-                return
-            }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .unsatisfied = error
+            // case .unsatisfied(let branches, let expression, let base) = error
+        else {
+            Issue.record("Got incorrect error!")
+            return
+        }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testSimpleAlwaysFinally() throws {
         let specRaw = """
             // spec:language VHDL
@@ -159,14 +166,16 @@ final class TCTLModelCheckerTests: XCTestCase {
             A F failureCount < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard let error = $0 as? ModelCheckerError, case .internalError = error else {
-                XCTFail("Got incorrect error!")
-                return
-            }
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
+        guard let error = rawError as? ModelCheckerError, case .internalError = error else {
+            Issue.record("Got incorrect error!")
+            return
         }
     }
 
+    @Test
     func testSimpleAlwaysGlobalTrue() throws {
         let specRaw = """
             // spec:language VHDL
@@ -174,14 +183,16 @@ final class TCTLModelCheckerTests: XCTestCase {
             A G failureCount >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard let error = $0 as? ModelCheckerError, case .internalError = error else {
-                XCTFail("Got incorrect error!")
-                return
-            }
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
+        guard let error = rawError as? ModelCheckerError, case .internalError = error else {
+            Issue.record("Got incorrect error!")
+            return
         }
     }
 
+    @Test
     func testSimpleAlwaysFinallyTrue() throws {
         let specRaw = """
             // spec:language VHDL
@@ -189,14 +200,16 @@ final class TCTLModelCheckerTests: XCTestCase {
             A F failureCount >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard let error = $0 as? ModelCheckerError, case .internalError = error else {
-                XCTFail("Got incorrect error!")
-                return
-            }
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
+        guard let error = rawError as? ModelCheckerError, case .internalError = error else {
+            Issue.record("Got incorrect error!")
+            return
         }
     }
 
+    @Test
     func testSimpleAlwaysFinallyFailure() throws {
         let specRaw = """
             // spec:language VHDL
@@ -204,23 +217,25 @@ final class TCTLModelCheckerTests: XCTestCase {
             A F \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .unsatisfied = error
-                // case .unsatisfied(let branches, let expression, let base) = error
-            else {
-                XCTFail("Got incorrect error!")
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .unsatisfied = error
+            // case .unsatisfied(let branches, let expression, let base) = error
+        else {
+            Issue.record("Got incorrect error!")
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testSimpleAlwaysNextFailure() throws {
         let specRaw = """
             // spec:language VHDL
@@ -228,23 +243,25 @@ final class TCTLModelCheckerTests: XCTestCase {
             A X \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .unsatisfied = error
-                // case .unsatisfied(let branches, let expression, let base) = error
-            else {
-                XCTFail("Got incorrect error!")
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .unsatisfied = error
+            // case .unsatisfied(let branches, let expression, let base) = error
+        else {
+            Issue.record("Got incorrect error!")
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testSimpleAlwaysGlobalSuccess() throws {
         let specRaw = """
             // spec:language VHDL
@@ -252,9 +269,12 @@ final class TCTLModelCheckerTests: XCTestCase {
             A G \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
+    @Test
     func testSimpleAlwaysFinallySuccess() throws {
         let specRaw = """
             // spec:language VHDL
@@ -262,9 +282,12 @@ final class TCTLModelCheckerTests: XCTestCase {
             A F \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
+    @Test
     func testSimpleAlwaysNextSuccess() throws {
         let specRaw = """
             // spec:language VHDL
@@ -272,9 +295,12 @@ final class TCTLModelCheckerTests: XCTestCase {
             A X \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
+    @Test
     func testSimpleExistsGlobalSuccess() throws {
         let specRaw = """
             // spec:language VHDL
@@ -282,9 +308,12 @@ final class TCTLModelCheckerTests: XCTestCase {
             E G \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
+    @Test
     func testSimpleExistsFinallySuccess() throws {
         let specRaw = """
             // spec:language VHDL
@@ -292,9 +321,12 @@ final class TCTLModelCheckerTests: XCTestCase {
             E F \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
+    @Test
     func testSimpleExistsNextSuccess() throws {
         let specRaw = """
             // spec:language VHDL
@@ -302,9 +334,12 @@ final class TCTLModelCheckerTests: XCTestCase {
             E X \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
+    @Test
     func testSimpleExistsGlobalFailure() throws {
         let specRaw = """
             // spec:language VHDL
@@ -312,23 +347,25 @@ final class TCTLModelCheckerTests: XCTestCase {
             E G \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .unsatisfied = error
-                // case .unsatisfied(let branches, let expression, let base) = error
-            else {
-                XCTFail("Got incorrect error!")
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .unsatisfied = error
+            // case .unsatisfied(let branches, let expression, let base) = error
+        else {
+            Issue.record("Got incorrect error!")
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testSimpleExistsFinallyFailure() throws {
         let specRaw = """
             // spec:language VHDL
@@ -336,23 +373,25 @@ final class TCTLModelCheckerTests: XCTestCase {
             E F \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .unsatisfied = error
-                // case .unsatisfied(let branches, let expression, let base) = error
-            else {
-                XCTFail("Got incorrect error!")
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .unsatisfied = error
+            // case .unsatisfied(let branches, let expression, let base) = error
+        else {
+            Issue.record("Got incorrect error!")
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testSimpleExistsNextFailure() throws {
         let specRaw = """
             // spec:language VHDL
@@ -360,23 +399,25 @@ final class TCTLModelCheckerTests: XCTestCase {
             E X \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .unsatisfied = error
-                // case .unsatisfied(let branches, let expression, let base) = error
-            else {
-                XCTFail("Got incorrect error!")
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .unsatisfied = error
+            // case .unsatisfied(let branches, let expression, let base) = error
+        else {
+            Issue.record("Got incorrect error!")
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testModelCheckerBounds() throws {
         let specRaw = """
             // spec:language VHDL
@@ -384,21 +425,23 @@ final class TCTLModelCheckerTests: XCTestCase {
             {A X recoveryMode /= '1'}_{t < 1 ns}
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError, case .mismatchedConstraints = error
-            else {
-                XCTFail("Got incorrect error! \($0)")
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError, case .mismatchedConstraints = error
+        else {
+            Issue.record("Got incorrect error! \(rawError)")
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testImplicationFails() throws {
         let specRaw = """
             // spec:language VHDL
@@ -406,23 +449,25 @@ final class TCTLModelCheckerTests: XCTestCase {
             A G recoveryMode = '1' -> A X recoveryMode /= '1'
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .unsatisfied = error
-                // case .unsatisfied(let branches, let expression, let base) = error
-            else {
-                XCTFail("Got incorrect error!")
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .unsatisfied = error
+            // case .unsatisfied(let branches, let expression, let base) = error
+        else {
+            Issue.record("Got incorrect error!")
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testImplication() throws {
         let specRaw = """
             // spec:language VHDL
@@ -430,9 +475,12 @@ final class TCTLModelCheckerTests: XCTestCase {
             A G recoveryMode = '1' -> A G recoveryMode = '1'
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
+    @Test
     func testModelCheckerFails() throws {
         let specRaw = """
             // spec:language VHDL
@@ -440,27 +488,29 @@ final class TCTLModelCheckerTests: XCTestCase {
             A G recoveryMode = '1' -> {A X recoveryMode /= '1'}_{t < 2 us}
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .unsatisfied = error
-                // case .unsatisfied(let branches, let expression, let base) = error
-            else {
-                if let error = $0 as? ModelCheckerError {
-                    XCTFail("Got incorrect error! Received \(error)")
-                } else {
-                    XCTFail("Got incorrect error!")
-                }
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed expression: \(expression.rawValue)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .unsatisfied = error
+            // case .unsatisfied(let branches, let expression, let base) = error
+        else {
+            if let error = rawError as? ModelCheckerError {
+                Issue.record("Got incorrect error! Received \(error)")
+            } else {
+                Issue.record("Got incorrect error!")
+            }
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed expression: \(expression.rawValue)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testModelCheckerFailsForTimeConstraint() throws {
         let specRaw = """
             // spec:language VHDL
@@ -468,23 +518,25 @@ final class TCTLModelCheckerTests: XCTestCase {
             {A X recoveryMode /= '1'}_{t < 100 ns}
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec)) {
-            guard
-                let error = $0 as? ModelCheckerError,
-                case .mismatchedConstraints = error
-            else {
-                XCTFail("Got incorrect error!")
-                return
-            }
-            // branches.forEach {
-            //     print($0.description)
-            // }
-            // print("Failed constraint: \(constraint.rawValue)")
-            // print("Current cost: \(cost)")
-            // print("Branch nodes: \(branches.count)")
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
         }
+        guard
+            let error = rawError as? ModelCheckerError,
+            case .mismatchedConstraints = error
+        else {
+            Issue.record("Got incorrect error!")
+            return
+        }
+        // branches.forEach {
+        //     print($0.description)
+        // }
+        // print("Failed constraint: \(constraint.rawValue)")
+        // print("Current cost: \(cost)")
+        // print("Branch nodes: \(branches.count)")
     }
 
+    @Test
     func testModelCheckerFailsForImpliesTimeConstraint() throws {
         let specRaw = """
             // spec:language VHDL
@@ -492,7 +544,9 @@ final class TCTLModelCheckerTests: XCTestCase {
             A G (recoveryMode = '1' -> {A X recoveryMode = '1'}_{t < 100 ns})
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: spec))  // {
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: spec)
+        }  //
         // guard
         //     let error = $0 as? ModelCheckerError,
         //     case .constraintViolation(let branches, let cost, let constraint) = error
@@ -509,6 +563,7 @@ final class TCTLModelCheckerTests: XCTestCase {
         // }
     }
 
+    @Test
     func testModelCheckerSucceedsWithTimeConstraint() throws {
         let specRaw = """
             // spec:language VHDL
@@ -516,9 +571,12 @@ final class TCTLModelCheckerTests: XCTestCase {
             A G (recoveryMode = '1' -> {A X recoveryMode = '1'}_{t <= 1 us})
             """
         let spec = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
+    @Test
     func testImpliesCycle() throws {
         let specRaw = """
             // spec:language VHDL
@@ -527,9 +585,12 @@ final class TCTLModelCheckerTests: XCTestCase {
             """
         let spec = Specification(rawValue: specRaw)!
         let iterator = KripkeStructureIterator(structure: KripkeStructureTestable.modeSelectorKripkeStructure)
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
+    @Test
     func testExistsUntil() throws {
         let specRaw = """
             // spec:language VHDL
@@ -540,7 +601,9 @@ final class TCTLModelCheckerTests: XCTestCase {
         let iterator = KripkeStructureIterator(
             structure: KripkeStructureTestable.modeSelectorKripkeStructureOld
         )
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: spec)
+        }
     }
 
     // func testImpliesAnd() throws {
