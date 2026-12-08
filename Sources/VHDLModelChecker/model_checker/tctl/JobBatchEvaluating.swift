@@ -76,6 +76,14 @@ protocol JobBatchEvaluating: Sendable {
     /// - Returns: The result of each request, in the same order as `requests`.
     func evaluate(_ requests: [JobEvaluationRequest]) async -> [Result<JobEvaluation, any Error>]
 
+    /// Clear any recorded statistics. The default implementation does nothing.
+    func resetStatistics() async
+
+    /// Describe the statistics recorded since the last reset, if the evaluator records any.
+    /// - Parameter elapsed: The total time the requirement took to verify.
+    /// - Returns: The description, or `nil` when the evaluator does not record statistics.
+    func statisticsReport(elapsed: Duration) async -> String?
+
 }
 
 /// Default behaviour for evaluators.
@@ -83,6 +91,14 @@ extension JobBatchEvaluating {
 
     /// Do nothing.
     func prepare(structure: KripkeStructureIterator) async {}
+
+    /// Do nothing.
+    func resetStatistics() async {}
+
+    /// Record no statistics.
+    func statisticsReport(elapsed: Duration) async -> String? {
+        nil
+    }
 
 }
 

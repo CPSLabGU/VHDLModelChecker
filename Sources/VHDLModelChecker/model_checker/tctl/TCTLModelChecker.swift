@@ -84,10 +84,34 @@ final class TCTLModelChecker<T> where T: JobStorable {
         /// The job needs to be evaluated.
         case evaluate(node: Node, successors: [NodeEdge], invalidSuccessors: [NodeEdge])
 
+        /// The name of the state of the job.
+        var name: String {
+            switch self {
+            case .finished:
+                return "finished"
+            case .aboveWindow:
+                return "aboveWindow"
+            case .belowWindow:
+                return "belowWindow"
+            case .cycle:
+                return "cycle"
+            case .newSession:
+                return "newSession"
+            case .evaluate:
+                return "evaluate"
+            }
+        }
+
     }
 
     /// The store to use for storing pending jobs.
     private let store: T
+
+    /// Whether to record and print where time is spent.
+    private let profiling: Bool
+
+    /// The statistics recorded while verifying the current requirement.
+    private var profile = CheckerProfile()
 
     /// The evaluator used to compute the results of a batch of jobs.
     private let evaluator: any JobBatchEvaluating
@@ -109,13 +133,16 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - evaluator: The evaluator to use for batches of jobs. The number of jobs processed in a batch is
     ///     the preferred batch size of the evaluator. Defaults to a CPU evaluator limited to
     ///     `maxConcurrency` concurrent evaluations.
+    ///   - profile: Whether to print where time is spent after verifying each requirement.
     init(
         store: T,
         maxConcurrency: Int = ProcessInfo.processInfo.activeProcessorCount,
-        evaluator: (any JobBatchEvaluating)? = nil
+        evaluator: (any JobBatchEvaluating)? = nil,
+        profile: Bool = false
     ) {
         self.store = store
         self.evaluator = evaluator ?? CPUJobBatchEvaluator(maxConcurrency: max(1, maxConcurrency))
+        self.profiling = profile
     }
 
     /// Verify a Kripke structure against a TCTL specification.
@@ -150,16 +177,38 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 try await self.store.addJob(data: job)
             }
             // fflush(stdout)
-            let elapsedTime = try await clock.measure {
-                while case let jobs = try await self.store.claimBatch(limit: self.batchSize),
-                    !jobs.isEmpty
-                {
+            self.profile = CheckerProfile()
+            await self.evaluator.resetStatistics()
+            let start = clock.now
+            do {
+                while true {
+                    let claimStart = clock.now
+                    let jobs = try await self.store.claimBatch(limit: self.batchSize)
+                    self.profile.claim += clock.now - claimStart
+                    guard !jobs.isEmpty else {
+                        break
+                    }
                     try await handleBatch(jobs, structure: structure)
                 }
+            } catch {
+                await printProfile(elapsed: clock.now - start)
+                throw error
             }
+            let elapsedTime = clock.now - start
             print("Finished Requirement \(index + 1) in \(elapsedTime).\n\n")
+            await printProfile(elapsed: elapsedTime)
             // fflush(stdout)
         }
+    }
+
+    /// Print where time was spent verifying the current requirement, when profiling is enabled.
+    /// - Parameter elapsed: The time taken to verify the requirement.
+    private func printProfile(elapsed: Duration) async {
+        guard self.profiling else {
+            return
+        }
+        let evaluatorReport = await self.evaluator.statisticsReport(elapsed: elapsed)
+        print(self.profile.report(elapsed: elapsed, evaluator: evaluatorReport), "\n")
     }
 
     /// Find all edges that are valid successors for a job.
@@ -201,6 +250,8 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - jobs: The claimed jobs.
     ///   - structure: The Kripke structure to verify against.
     private func handleBatch(_ jobs: [Job], structure: KripkeStructureIterator) async throws {
+        let clock = ContinuousClock()
+        var phaseStart = clock.now
         var prepared: [Result<PreparedJob, any Error>] = []
         prepared.reserveCapacity(jobs.count)
         var requests: [JobEvaluationRequest] = []
@@ -208,6 +259,9 @@ final class TCTLModelChecker<T> where T: JobStorable {
         for (index, job) in jobs.enumerated() {
             do {
                 let preparedJob = try await prepare(job: job, structure: structure)
+                if self.profiling {
+                    self.profile.record(kind: preparedJob.name)
+                }
                 if case .evaluate(let node, let successors, let invalidSuccessors) = preparedJob {
                     requests.append(
                         JobEvaluationRequest(
@@ -225,7 +279,26 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 prepared.append(.failure(error))
             }
         }
+        self.profile.prepare += clock.now - phaseStart
+        phaseStart = clock.now
         let evaluations = await self.evaluator.evaluate(requests)
+        self.profile.evaluate += clock.now - phaseStart
+        if self.profiling {
+            self.profile.record(
+                size: jobs.count,
+                leaves: jobs.filter { $0.isLeaf }.count,
+                requests: requests.count,
+                leafRequests:
+                    requests.filter {
+                        if case .language = $0.expression {
+                            return true
+                        }
+                        return false
+                    }
+                    .count
+            )
+        }
+        phaseStart = clock.now
         var evaluationsByJob: [Int: Result<JobEvaluation, any Error>] = [:]
         for (index, evaluation) in zip(requestIndexes, evaluations) {
             evaluationsByJob[index] = evaluation
@@ -248,6 +321,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 firstError = firstError ?? error
             }
         }
+        self.profile.apply += clock.now - phaseStart
         if let firstError {
             throw firstError
         }

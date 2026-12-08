@@ -37,6 +37,15 @@ program within `/usr/local/`:
 install -m 0755 .build/release/llfsm-verify /usr/local/bin
 ```
 
+### Profiling
+Set the `VHDL_MODEL_CHECKER_PROFILE` environment variable to print where a verification spends its time
+after each requirement. The report shows the batch sizes, how long the checker spends preparing jobs,
+evaluating them and applying their results, and (on macOS, where the GPU engine is the default) how many
+evaluations were decided by the GPU kernel instead of the CPU.
+```shell
+VHDL_MODEL_CHECKER_PROFILE=1 llfsm-verify structure.json requirements.tctl
+```
+
 To depend on the swift module, you may add the `VHDLModelChecker` product to your dependencies within your
 package manifest.
 ```swift

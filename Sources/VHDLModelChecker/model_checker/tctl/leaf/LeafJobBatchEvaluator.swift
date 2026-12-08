@@ -90,6 +90,9 @@ actor LeafJobBatchEvaluator: JobBatchEvaluating {
     /// The compiled expressions.
     private var programs: [LanguageExpression: CompiledExpression] = [:]
 
+    /// How the work has been split between the kernel and the CPU.
+    private var statistics = LeafEvaluatorStatistics()
+
     /// Create an evaluator.
     /// - Parameters:
     ///   - kernel: The kernel that runs the programs.
@@ -121,21 +124,34 @@ actor LeafJobBatchEvaluator: JobBatchEvaluating {
         }
     }
 
+    // swiftlint:disable function_body_length
+    // swiftlint:disable cyclomatic_complexity
+
     /// Evaluate a batch of requests.
     func evaluate(_ requests: [JobEvaluationRequest]) async -> [Result<JobEvaluation, any Error>] {
+        let clock = ContinuousClock()
+        statistics.calls += 1
+        statistics.requests += requests.count
         guard let table, requests.count >= minimumBatchSize else {
-            return await fallback.evaluate(requests)
+            statistics.smallBatchRequests += requests.count
+            let start = clock.now
+            let results = await fallback.evaluate(requests)
+            statistics.cpu += clock.now - start
+            return results
         }
+        var packingStart = clock.now
         var code: [Int32] = []
         var offsets: [LanguageExpression: (start: Int, count: Int)] = [:]
         var launch: [Int32] = []
         var launchIndexes: [Int] = []
         let compiler = LeafProgramCompiler(table: table)
         for (index, request) in requests.enumerated() {
-            guard
-                case .language(let expression) = request.expression,
-                let node = table.nodeIndexes[request.nodeId]
-            else {
+            guard case .language(let expression) = request.expression else {
+                statistics.notLeaf += 1
+                continue
+            }
+            guard let node = table.nodeIndexes[request.nodeId] else {
+                statistics.unknownNode += 1
                 continue
             }
             let location: (start: Int, count: Int)
@@ -143,6 +159,10 @@ actor LeafJobBatchEvaluator: JobBatchEvaluating {
                 location = existing
             } else {
                 guard let program = program(for: expression, compiler: compiler) else {
+                    statistics.uncompiled += 1
+                    if statistics.uncompiledExamples.count < 10 {
+                        statistics.uncompiledExamples.insert(expression.rawValue)
+                    }
                     continue
                 }
                 location = (code.count / 4, program.instructionCount)
@@ -152,27 +172,52 @@ actor LeafJobBatchEvaluator: JobBatchEvaluating {
             launch.append(contentsOf: [Int32(location.start), Int32(location.count), Int32(node)])
             launchIndexes.append(index)
         }
+        statistics.packing += clock.now - packingStart
         var results = [Result<JobEvaluation, any Error>?](repeating: nil, count: requests.count)
-        if !launchIndexes.isEmpty, let values = try? await kernel.run(code: code, requests: launch),
-            values.count == launchIndexes.count
-        {
-            for (index, value) in zip(launchIndexes, values) {
-                switch value {
-                case LeafValue.satisfied:
-                    results[index] = .success(JobEvaluation(invalidResults: [], results: []))
-                case LeafValue.unsatisfied:
-                    results[index] = .failure(VerificationError.unsatisfied(node: requests[index].node))
-                default:
-                    break
+        if !launchIndexes.isEmpty {
+            let kernelStart = clock.now
+            let values = try? await kernel.run(code: code, requests: launch)
+            statistics.kernel += clock.now - kernelStart
+            statistics.kernelCalls += 1
+            statistics.kernelRequests += launchIndexes.count
+            if let values, values.count == launchIndexes.count {
+                for (index, value) in zip(launchIndexes, values) {
+                    switch value {
+                    case LeafValue.satisfied:
+                        statistics.kernelSatisfied += 1
+                        results[index] = .success(JobEvaluation(invalidResults: [], results: []))
+                    case LeafValue.unsatisfied:
+                        statistics.kernelUnsatisfied += 1
+                        results[index] = .failure(VerificationError.unsatisfied(node: requests[index].node))
+                    default:
+                        statistics.kernelDeferred += 1
+                    }
                 }
+            } else {
+                statistics.kernelFailures += 1
             }
         }
+        packingStart = clock.now
         let remaining = results.indices.filter { results[$0] == nil }
         let fallbackResults = await fallback.evaluate(remaining.map { requests[$0] })
         for (index, result) in zip(remaining, fallbackResults) {
             results[index] = result
         }
+        statistics.cpu += clock.now - packingStart
         return results.compactMap { $0 }
+    }
+
+    // swiftlint:enable cyclomatic_complexity
+    // swiftlint:enable function_body_length
+
+    /// Clear the statistics.
+    func resetStatistics() async {
+        statistics = LeafEvaluatorStatistics()
+    }
+
+    /// Describe how the work was split between the kernel and the CPU.
+    func statisticsReport(elapsed: Duration) async -> String? {
+        statistics.report(elapsed: elapsed)
     }
 
     /// Compile an expression, reusing previously compiled expressions.

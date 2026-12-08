@@ -89,8 +89,12 @@ public struct VHDLModelChecker {
                     print("The GPU engine is not available on this system. Falling back to the CPU.")
                 }
             }
+            let profile = ProcessInfo.processInfo.environment[profileEnvironmentVariable] != nil
+            if profile {
+                print("Profiling enabled. Engine: \(evaluator == nil ? "CPU" : "GPU").")
+            }
             try await self.verify(
-                checker: TCTLModelChecker(store: InMemoryDataStore(), evaluator: evaluator),
+                checker: TCTLModelChecker(store: InMemoryDataStore(), evaluator: evaluator, profile: profile),
                 structure: structure,
                 specification: specification
             )

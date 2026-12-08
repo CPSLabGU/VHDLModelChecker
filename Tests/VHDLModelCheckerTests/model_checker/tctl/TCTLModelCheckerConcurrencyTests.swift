@@ -223,6 +223,25 @@ struct TCTLModelCheckerConcurrencyTests {
         #expect(await kernel.launched > 0)
     }
 
+    /// The evaluator reports how it split work between the kernel and the CPU.
+    @Test
+    func profileReportsKernelAndCPUSplit() async throws {
+        let evaluator = LeafJobBatchEvaluator(
+            kernel: ReferenceLeafKernel(),
+            preferredBatchSize: Self.parallelism,
+            minimumBatchSize: 1
+        )
+        let specification = Specification(rawValue: "// spec:language VHDL\n\nE x = true W y = true")!
+        let checker = TCTLModelChecker(store: InMemoryDataStore(), evaluator: evaluator, profile: true)
+        try await checker.check(structure: makeStructure(.weak), specification: specification)
+        let report = try #require(await evaluator.statisticsReport(elapsed: .seconds(1)))
+        #expect(report.contains("decided by the kernel"))
+        #expect(report.contains("kernel: "))
+        await evaluator.resetStatistics()
+        let reset = try #require(await evaluator.statisticsReport(elapsed: .seconds(1)))
+        #expect(reset.contains("0 calls"))
+    }
+
     /// Run a verification and describe its outcome.
     private func outcome(
         maxConcurrency: Int,
