@@ -245,10 +245,8 @@ extension ConstrainedStatement {
             return .max
         case .equal(let constraint):
             return constraint.quantity
-        case .notEqual(let constraint):
-            let amount = constraint.quantity
-            let difference = ScientificQuantity.max - amount
-            return difference > granularity ? .max : .max - granularity
+        case .notEqual:
+            return .max
         case .lessThan(let constraint):
             let quantity = constraint.quantity
             guard quantity.coefficient != 0 else {
