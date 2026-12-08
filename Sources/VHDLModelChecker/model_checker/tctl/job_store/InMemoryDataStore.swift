@@ -61,8 +61,11 @@ actor InMemoryDataStore: JobStorable {
     /// The session data for a job.
     private final class SessionData {
 
-        /// The number of jobs in the session.
+        /// The number of pending jobs in the session.
         var count: UInt
+
+        /// The number of jobs in the session that have been claimed but not completed.
+        var claimed: UInt = 0
 
         /// The error for the session.
         var error: ModelCheckerError?
@@ -129,6 +132,51 @@ actor InMemoryDataStore: JobStorable {
         self.pendingJobs.append(job.id)
     }
 
+    /// Claim a batch of pending jobs with at most one job per session.
+    func claimBatch(limit: Int) throws -> [Job] {
+        guard limit > 0 else {
+            return []
+        }
+        var indexes: [Int] = []
+        var claimedJobs: [Job] = []
+        for index in self.pendingJobs.indices.reversed() {
+            guard claimedJobs.count < limit else {
+                break
+            }
+            let job = try self.job(withId: self.pendingJobs[index])
+            guard job.isIndependent else {
+                if claimedJobs.isEmpty {
+                    indexes.append(index)
+                    claimedJobs.append(job)
+                }
+                break
+            }
+            indexes.append(index)
+            claimedJobs.append(job)
+        }
+        for index in indexes {
+            self.pendingJobs.remove(at: index)
+        }
+        for job in claimedJobs {
+            if let id = job.session {
+                try self.decrementSession(id: id)
+                self.sessions[id]?.claimed += 1
+            }
+        }
+        return claimedJobs
+    }
+
+    /// Complete a claimed job.
+    func complete(job: Job) throws {
+        guard let id = job.session else {
+            return
+        }
+        guard let session = self.sessions[id], session.claimed > 0 else {
+            throw ModelCheckerError.internalError
+        }
+        session.claimed -= 1
+    }
+
     /// Get the error for a session.
     func error(session: UUID) throws -> ModelCheckerError? {
         guard let session = self.sessions[session] else {
@@ -142,7 +190,7 @@ actor InMemoryDataStore: JobStorable {
         guard let session = self.sessions[id] else {
             throw ModelCheckerError.internalError
         }
-        self.sessions[id] = SessionData(count: session.count, error: error)
+        session.error = error
     }
 
     /// Check if a job is in a cycle.
@@ -161,7 +209,7 @@ actor InMemoryDataStore: JobStorable {
             throw ModelCheckerError.internalError
         }
         // swiftlint:disable:next empty_count
-        return session.count == 0
+        return session.count == 0 && session.claimed == 0
     }
 
     /// Get the job for a given data.

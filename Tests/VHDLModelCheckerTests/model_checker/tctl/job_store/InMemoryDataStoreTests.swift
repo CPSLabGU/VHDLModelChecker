@@ -245,6 +245,80 @@ struct InMemoryDataStoreTests {
         #expect(first.id != second.id)
     }
 
+    /// Test batches take independent jobs together, most recent first, up to the limit.
+    @Test
+    func claimBatchTakesIndependentJobs() async throws {
+        let first = try await store.addJob(data: makeData())
+        let second = try await store.addJob(data: makeData())
+        let third = try await store.addJob(data: makeData())
+        #expect(try await store.claimBatch(limit: 0).isEmpty)
+        #expect(try await store.claimBatch(limit: 2).map(\.id) == [third, second])
+        #expect(try await store.claimBatch(limit: 5).map(\.id) == [first])
+        #expect(try await store.claimBatch(limit: 5).isEmpty)
+    }
+
+    /// Test jobs in a session are never batched with other jobs.
+    @Test
+    func claimBatchTakesSessionJobsAlone() async throws {
+        let session = UUID()
+        let independent = try await store.addJob(data: makeData())
+        let first = try await store.addJob(data: makeData(session: session))
+        let second = try await store.addJob(data: makeData(session: session))
+        let batch = try await store.claimBatch(limit: 8)
+        #expect(batch.map(\.id) == [second])
+        #expect(try await store.claimBatch(limit: 8).map(\.id) == [first])
+        #expect(try await store.claimBatch(limit: 8).map(\.id) == [independent])
+    }
+
+    /// Test claimed jobs keep their session incomplete until completed.
+    @Test
+    func claimedJobsKeepSessionIncomplete() async throws {
+        let session = UUID()
+        _ = try await store.addJob(data: makeData(session: session))
+        let batch = try await store.claimBatch(limit: 1)
+        let job = try #require(batch.first)
+        #expect(try await store.isComplete(session: session) == false)
+        try await store.complete(job: job)
+        #expect(try await store.isComplete(session: session))
+    }
+
+    /// Test completing a job that is not claimed throws, and jobs without a session are ignored.
+    @Test
+    func completeValidatesClaims() async throws {
+        let session = UUID()
+        let stored = try await store.job(forData: makeData(session: session))
+        await #expect(throws: ModelCheckerError.internalError) {
+            try await store.complete(job: stored)
+        }
+        try await store.complete(job: try await store.job(forData: makeData()))
+        try await store.addJob(job: stored)
+        await #expect(throws: ModelCheckerError.internalError) {
+            try await store.complete(job: stored)
+        }
+    }
+
+    /// Test claiming a job whose data is missing from the store throws.
+    @Test
+    func claimBatchWithMissingJobThrows() async throws {
+        try await store.addJob(job: Job(id: UUID(), data: makeData()))
+        await #expect(throws: JobStoreError.self) {
+            try await store.claimBatch(limit: 1)
+        }
+    }
+
+    /// Test failing a session does not affect its claimed count.
+    @Test
+    func failSessionKeepsClaimedJobs() async throws {
+        let session = UUID()
+        _ = try await store.addJob(data: makeData(session: session))
+        let job = try #require(try await store.claimBatch(limit: 1).first)
+        try await store.failSession(id: session, error: .internalError)
+        #expect(try await store.isComplete(session: session) == false)
+        try await store.complete(job: job)
+        #expect(try await store.isComplete(session: session))
+        #expect(try await store.error(session: session) == .internalError)
+    }
+
     /// Test jobs cannot be fetched after a reset.
     @Test
     func resetRemovesJobs() async throws {

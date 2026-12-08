@@ -83,6 +83,24 @@ protocol JobStorable: Actor {
     /// - Parameter job: The job to place on the queue of pending jobs.
     func addJob(job: Job) throws
 
+    /// Atomically claim a batch of pending jobs from the top of the queue.
+    ///
+    /// Claimed jobs are removed from the queue of pending jobs but still count towards their session until
+    /// they are passed to ``complete(job:)``. Jobs that are ``Job/isIndependent`` are claimed together, up
+    /// to `limit`. Any other job takes part in a chain of jobs (a session or revisit) whose result depends
+    /// on processing order, so it is only ever claimed on its own, in the same order as ``next``.
+    ///
+    /// - Parameter limit: The maximum number of jobs to claim.
+    /// - Returns: The claimed jobs, which is empty when there are no pending jobs.
+    func claimBatch(limit: Int) throws -> [Job]
+
+    /// Mark a claimed job as complete.
+    ///
+    /// A session is not complete while it has claimed jobs, so this must be called for every job returned
+    /// from ``claimBatch(limit:)``.
+    /// - Parameter job: The job to complete.
+    func complete(job: Job) throws
+
     /// Retrieve the error associated with the given session.
     ///
     /// This methods returns an error for a failed session. If the session has not failed, then `nil` is
@@ -106,6 +124,8 @@ protocol JobStorable: Actor {
     func inCycle(_ job: Job) throws -> Bool
 
     /// Whether the given session is complete.
+    ///
+    /// A session is complete when it has no pending or claimed jobs.
     /// - Parameter session: The unique identifier of the session we are checking.
     /// - Returns: Whether the session is complete.
     func isComplete(session: UUID) throws -> Bool

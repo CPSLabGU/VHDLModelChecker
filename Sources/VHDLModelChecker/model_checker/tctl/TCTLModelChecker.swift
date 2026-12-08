@@ -63,48 +63,58 @@ import VHDLKripkeStructures
 /// Verify a Kripke structure against a TCTL specification.
 final class TCTLModelChecker<T> where T: JobStorable {
 
-    /// The result of a job evaluation.
-    private struct JobEvaluation: Sendable {
+    /// The state of a claimed job after its store-dependent preparation.
+    private enum PreparedJob {
 
-        /// The invalid results from the verification.
-        let invalidResults: [VerifyStatus]
+        /// The job needs no further work.
+        case finished
 
-        /// The valid results from the verification.
-        let results: [VerifyStatus]
+        /// The job is above its window.
+        case aboveWindow
+
+        /// The job is below its window.
+        case belowWindow
+
+        /// The job has been seen before.
+        case cycle
+
+        /// The job starts a new session with the given job.
+        case newSession(JobData)
+
+        /// The job needs to be evaluated.
+        case evaluate(node: Node, successors: [NodeEdge], invalidSuccessors: [NodeEdge])
 
     }
 
     /// The store to use for storing pending jobs.
     private let store: T
 
+    /// The evaluator used to compute the results of a batch of jobs.
+    private let evaluator: any JobBatchEvaluating
+
+    /// The maximum number of jobs to process in a single batch.
+    private let maxConcurrency: Int
+
     /// Whether to enable debug prints.
     private var debug = false
 
     /// Create a new model checker.
     ///
-    /// - Parameter store: The store to use when storing pending jobs.
-    init(store: T) {
+    /// - Parameters:
+    ///   - store: The store to use when storing pending jobs.
+    ///   - maxConcurrency: The maximum number of jobs evaluated concurrently. A value of 1 (or less)
+    ///     processes jobs serially. Jobs within the same session are always processed sequentially.
+    ///   - evaluator: The evaluator to use for batches of jobs. Defaults to a CPU evaluator limited to
+    ///     `maxConcurrency` concurrent evaluations.
+    init(
+        store: T,
+        maxConcurrency: Int = ProcessInfo.processInfo.activeProcessorCount,
+        evaluator: (any JobBatchEvaluating)? = nil
+    ) {
+        let concurrency = max(1, maxConcurrency)
         self.store = store
-    }
-
-    /// Find valid and invalid results from a verify call.
-    private static func evaluate(
-        expression: TCTLParser.Expression,
-        node: Node,
-        inCycle: Bool,
-        hasInvalidSuccessors: Bool
-    ) async throws -> JobEvaluation {
-        guard !inCycle && hasInvalidSuccessors else {
-            return JobEvaluation(
-                invalidResults: [],
-                results: try expression.verify(currentNode: node, inCycle: inCycle)
-            )
-        }
-        async let invalidResults: [VerifyStatus] = {
-            try expression.verify(currentNode: node, inCycle: true).filter { !$0.isSuccessor }
-        }()
-        async let results = try expression.verify(currentNode: node, inCycle: inCycle)
-        return try await JobEvaluation(invalidResults: invalidResults, results: results)
+        self.maxConcurrency = concurrency
+        self.evaluator = evaluator ?? CPUJobBatchEvaluator(maxConcurrency: concurrency)
     }
 
     /// Verify a Kripke structure against a TCTL specification.
@@ -139,8 +149,10 @@ final class TCTLModelChecker<T> where T: JobStorable {
             }
             // fflush(stdout)
             let elapsedTime = try await clock.measure {
-                while let jobId = try await self.store.next {
-                    try await handleJob(withId: jobId, structure: structure)
+                while case let jobs = try await self.store.claimBatch(limit: self.maxConcurrency),
+                    !jobs.isEmpty
+                {
+                    try await handleBatch(jobs, structure: structure)
                 }
             }
             print("Finished Requirement \(index + 1) in \(elapsedTime).\n\n")
@@ -178,36 +190,126 @@ final class TCTLModelChecker<T> where T: JobStorable {
     // swiftlint:disable function_body_length
     // swiftlint:disable cyclomatic_complexity
 
-    /// Verify a single job.
+    /// Process a batch of claimed jobs.
+    ///
+    /// Jobs are prepared sequentially, evaluated by the evaluator, and their results applied sequentially.
+    /// Every claimed job is completed in the store, even when preparation or evaluation fails. The first
+    /// error encountered is thrown once the whole batch has been handled.
     /// - Parameters:
-    ///   - jobId: The ID of the job to verify.
+    ///   - jobs: The claimed jobs.
     ///   - structure: The Kripke structure to verify against.
-    private func handleJob(withId jobId: UUID, structure: KripkeStructureIterator) async throws {
-        let job = try await self.store.job(withId: jobId)
-        // print("""
-        // Job:
-        //     node id: \(job.nodeId.uuidString)
-        //     expression: \(job.expression.rawValue)
-        //     Cost: \(job.cost)
-        //     Session Revisit ID: \(job.sessionRevisit?.uuidString ?? "nil")
-        //     Window:
-        //         Time: [\(job.timeMinimum), \(job.timeMaximum)]
-        //         Energy: [\(job.energyMinimum), \(job.energyMaximum)]
-        //     properties:
-        //         \(structure.nodes[job.nodeId]!.properties)
-        // """)
-        // fflush(stdout)
+    private func handleBatch(_ jobs: [Job], structure: KripkeStructureIterator) async throws {
+        var prepared: [Result<PreparedJob, any Error>] = []
+        prepared.reserveCapacity(jobs.count)
+        var requests: [JobEvaluationRequest] = []
+        var requestIndexes: [Int] = []
+        for (index, job) in jobs.enumerated() {
+            do {
+                let preparedJob = try await prepare(job: job, structure: structure)
+                if case .evaluate(let node, let successors, let invalidSuccessors) = preparedJob {
+                    requests.append(
+                        JobEvaluationRequest(
+                            expression: job.expression,
+                            node: node,
+                            inCycle: self.inCycle(job: job, edges: successors),
+                            hasInvalidSuccessors: !invalidSuccessors.isEmpty
+                        )
+                    )
+                    requestIndexes.append(index)
+                }
+                prepared.append(.success(preparedJob))
+            } catch {
+                prepared.append(.failure(error))
+            }
+        }
+        let evaluations = await self.evaluator.evaluate(requests)
+        var evaluationsByJob: [Int: Result<JobEvaluation, any Error>] = [:]
+        for (index, evaluation) in zip(requestIndexes, evaluations) {
+            evaluationsByJob[index] = evaluation
+        }
+        var firstError: (any Error)?
+        for (index, job) in jobs.enumerated() {
+            do {
+                try await self.store.complete(job: job)
+                try await apply(
+                    try prepared[index].get(),
+                    evaluation: evaluationsByJob[index],
+                    job: job,
+                    structure: structure
+                )
+            } catch {
+                firstError = firstError ?? error
+            }
+        }
+        if let firstError {
+            throw firstError
+        }
+    }
+
+    /// Prepare a claimed job for evaluation.
+    ///
+    /// This is the only step that reads from the store when deciding how a job should be handled.
+    /// - Parameters:
+    ///   - job: The job to prepare.
+    ///   - structure: The Kripke structure to verify against.
+    /// - Returns: The state of the job.
+    private func prepare(job: Job, structure: KripkeStructureIterator) async throws -> PreparedJob {
         guard !job.isAboveWindow else {
-            // print("Above Window\n\n")
-            // fflush(stdout)
+            return .aboveWindow
+        }
+        guard !job.isBelowWindow else {
+            return .belowWindow
+        }
+        guard !(try await store.inCycle(job)) else {
+            return .cycle
+        }
+        if let session = job.session, try await self.store.error(session: session) != nil {
+            return .finished
+        }
+        guard let node = structure.nodes[job.nodeId] else {
+            throw ModelCheckerError.internalError
+        }
+        if let historyExpression = job.expression.historyExpression,
+            job.historyExpression != historyExpression
+        {
+            return .newSession(
+                try JobData(newSessionFor: job, historyExpression: historyExpression, structure: structure)
+            )
+        }
+        guard let allEdges = structure.edges[job.nodeId]?.lazy, !allEdges.isEmpty else {
+            throw ModelCheckerError.corruptKripkeStructure(
+                node: node,
+                edges: structure.edges[job.nodeId]?.count ?? 0
+            )
+        }
+        let allSuccessors = allEdges.map { Successor(job: job, edge: $0) }
+        return .evaluate(
+            node: node,
+            successors: allSuccessors.filter { $0.isValid }.map { $0.edge },
+            invalidSuccessors: allSuccessors.filter { !$0.isValid }.map { $0.edge }
+        )
+    }
+
+    /// Apply the outcome of a prepared job to the store.
+    /// - Parameters:
+    ///   - prepared: The prepared job.
+    ///   - evaluation: The result of evaluating the job, when it was evaluated.
+    ///   - job: The job being handled.
+    ///   - structure: The Kripke structure to verify against.
+    private func apply(
+        _ prepared: PreparedJob,
+        evaluation: Result<JobEvaluation, any Error>?,
+        job: Job,
+        structure: KripkeStructureIterator
+    ) async throws {
+        switch prepared {
+        case .finished:
+            return
+        case .aboveWindow:
             try await fail(structure: structure, job: job) { _ in
                 ModelCheckerError.mismatchedConstraints(constraints: [])
             }
-            return
-        }
-        guard !job.isBelowWindow else {
-            // print("Below Window\n\n")
-            // fflush(stdout)
+        case .belowWindow:
             let successors = structure.edges[job.nodeId] ?? []
             for successor in successors {
                 let newJob = JobData(
@@ -224,11 +326,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 )
                 try await self.store.addJob(data: newJob)
             }
-            return
-        }
-        guard !(try await store.inCycle(job)) else {
-            // print("In Cycle\n\n")
-            // fflush(stdout)
+        case .cycle:
             guard
                 let session = job.session,
                 try await self.store.isComplete(session: session),
@@ -238,75 +336,39 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 return
             }
             try await self.store.addJob(job: try await self.store.job(withId: revisit))
-            return
-        }
-        if let session = job.session, try await self.store.error(session: session) != nil {
-            // print("Session Error\n\n")
-            // fflush(stdout)
-            return
-        }
-        guard let node = structure.nodes[job.nodeId] else {
-            throw ModelCheckerError.internalError
-        }
-        if let historyExpression = job.expression.historyExpression,
-            job.historyExpression != historyExpression
-        {
-            // print("New session\n\n")
-            // fflush(stdout)
-            let newJob = try JobData(
-                newSessionFor: job,
-                historyExpression: historyExpression,
-                structure: structure
-            )
-            try await self.store.addJob(data: newJob)
-            return
-        }
-        // if job.expression.historyExpression == nil {
-        //     print("Removing Constraints!")
-        //     fflush(stdout)
-        //     let newJob = JobData(
-        //         nodeId: job.nodeId,
-        //         expression: job.expression,
-        //         history: job.history,
-        //         currentBranch: job.currentBranch,
-        //         historyExpression: job.historyExpression,
-        //         constraints: job.constraints,
-        //         successRevisit: job.successRevisit,
-        //         failRevisit: job.failRevisit,
-        //         session: job.session,
-        //         sessionRevisit: job.sessionRevisit,
-        //         cost: .zero,
-        //         timeMinimum: .zero,
-        //         timeMaximum: .max,
-        //         energyMinimum: .zero,
-        //         energyMaximum: .max
-        //     )
-        //     try self.store.addJob(data: newJob)
-        //     return
-        // }
-        guard let allEdges = structure.edges[job.nodeId]?.lazy, !allEdges.isEmpty else {
-            throw ModelCheckerError.corruptKripkeStructure(
-                node: node,
-                edges: structure.edges[job.nodeId]?.count ?? 0
+        case .newSession(let data):
+            try await self.store.addJob(data: data)
+        case .evaluate(_, let successors, let invalidSuccessors):
+            guard let evaluation else {
+                throw ModelCheckerError.internalError
+            }
+            try await applyEvaluation(
+                evaluation,
+                job: job,
+                structure: structure,
+                successors: successors,
+                invalidSuccessors: invalidSuccessors
             )
         }
-        let allSuccessors = allEdges.map { Successor(job: job, edge: $0) }
-        let successors = allSuccessors.filter { $0.isValid }.map { $0.edge }
-        let invalidSuccessors = allSuccessors.filter { !$0.isValid }.map { $0.edge }
-        // print("""
-        // Verifying:
-        //     inCycle: \(self.inCycle(job: job, edges: successors))\n\n
-        // """)
-        // fflush(stdout)
-        let inCycle = self.inCycle(job: job, edges: successors)
+    }
+
+    /// Apply the result of evaluating a job.
+    /// - Parameters:
+    ///   - result: The result of the evaluation.
+    ///   - job: The job that was evaluated.
+    ///   - structure: The Kripke structure to verify against.
+    ///   - successors: The valid successors of the job.
+    ///   - invalidSuccessors: The successors outside of the window of the job.
+    private func applyEvaluation(
+        _ result: Result<JobEvaluation, any Error>,
+        job: Job,
+        structure: KripkeStructureIterator,
+        successors: [NodeEdge],
+        invalidSuccessors: [NodeEdge]
+    ) async throws {
         let evaluation: JobEvaluation
         do {
-            evaluation = try await Self.evaluate(
-                expression: job.expression,
-                node: node,
-                inCycle: inCycle,
-                hasInvalidSuccessors: !invalidSuccessors.isEmpty
-            )
+            evaluation = try result.get()
         } catch let error as VerificationError {
             try await fail(structure: structure, job: job) {
                 ModelCheckerError(
@@ -319,8 +381,6 @@ final class TCTLModelChecker<T> where T: JobStorable {
             return
         } catch let error as UnrecoverableError {
             throw ModelCheckerError(error: error, expression: job.expression)
-        } catch let error {
-            throw error
         }
         if !evaluation.invalidResults.isEmpty {
             try await createNewJobs(
@@ -342,17 +402,6 @@ final class TCTLModelChecker<T> where T: JobStorable {
             )
             return
         }
-        // if let failingConstraint = job.constraints.first(where: {
-        //     (try? $0.verify(node: node, cost: job.cost)) == nil
-        // }) {
-        //     try fail(structure: structure, job: job) {
-        //         ModelCheckerError.constraintViolation(
-        //             branch: $0 + [node],
-        //             cost: job.cost,
-        //             constraint: failingConstraint
-        //         )
-        //     }
-        // }
         try await succeed(job: job)
     }
 

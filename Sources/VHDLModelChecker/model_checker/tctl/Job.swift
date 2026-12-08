@@ -126,6 +126,16 @@ final class Job: Equatable, Hashable, Identifiable, Sendable {
         data.window
     }
 
+    /// Whether the job can be processed alongside other jobs in any order.
+    ///
+    /// A job that belongs to a session, or that continues into another job on success or failure, is part
+    /// of a chain whose result depends on the order its jobs are processed. Only jobs that are entirely
+    /// self-contained may be batched.
+    var isIndependent: Bool {
+        data.session == nil && data.sessionRevisit == nil && data.successRevisit == nil
+            && data.failRevisit == nil
+    }
+
     /// Whether the job is within a constrained window.
     var isAboveWindow: Bool {
         data.isAboveWindow
