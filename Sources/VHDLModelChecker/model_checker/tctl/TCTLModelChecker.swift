@@ -58,7 +58,7 @@ import StringHelpers
 import TCTLParser
 import VHDLKripkeStructures
 
-// swiftlint:disable file_length
+// swiftlint:disable file_length type_body_length
 
 /// Verify a Kripke structure against a TCTL specification.
 final class TCTLModelChecker<T> where T: JobStorable {
@@ -776,4 +776,4 @@ extension JobData {
 
 }
 
-// swiftlint:enable file_length
+// swiftlint:enable file_length type_body_length
