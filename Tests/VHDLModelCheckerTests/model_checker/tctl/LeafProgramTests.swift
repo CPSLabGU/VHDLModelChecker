@@ -14,7 +14,8 @@ struct LeafProgramTests {
 
     /// The expressions to compare.
     static let expressions: [String] = [
-        "true", "false", "b1 and b2", "b1 or b2", "not b1", "b1 and missing", "b1 or missing", "b2 and missing",
+        "true", "false", "b1 and b2", "b1 or b2", "not b1", "b1 and missing", "b1 or missing",
+        "b2 and missing",
         "b2 or missing", "not missing", "executeOnEntry and b1", "not executeOnEntry", "(b1) and (b1)",
         "b1 = true", "b1 = false", "b2 = true", "b1 /= true",
         "n = 5", "n /= 5", "n > 4", "n > 5", "n >= 5", "n < 5", "n <= 5", "n > 100", "n < 100",
@@ -50,7 +51,9 @@ struct LeafProgramTests {
             properties[names[3]] = .bit(value: index % 3 == 0 ? .high : .low)
             properties[names[4]] = .logic(value: logics[index % 4])
             properties[names[5]] = .decimal(value: Double(index) / 2)
-            properties[names[6]] = .vector(value: .bits(value: BitVector(values: [.high, .low, .high, .low])))
+            properties[names[6]] = .vector(
+                value: .bits(value: BitVector(values: [.high, .low, .high, .low]))
+            )
             nodes.append(
                 Node(
                     type: .read,
@@ -82,7 +85,7 @@ struct LeafProgramTests {
         }
         for (id, node) in iterator.nodes {
             let value = program.evaluate(node: try #require(table.nodeIndexes[id]), table: table)
-            switch Result(catching: { try expression.verify(node: node) }) {
+            switch Result { try expression.verify(node: node) }{
             case .success:
                 #expect(value == LeafValue.satisfied || value == LeafValue.unsupported, "\(raw)")
             case .failure(let error as VerificationError):
@@ -163,6 +166,39 @@ struct LeafProgramTests {
         let expected = await CPUJobBatchEvaluator(maxConcurrency: 1).evaluate(requests)
         #expect(results.map(describe) == expected.map(describe))
     }
+
+    #if canImport(Metal)
+    /// The Metal kernel returns the same value as the reference kernel for every program and node.
+    @Test
+    func metalKernelMatchesReference() async throws {
+        guard let metal = MetalLeafKernel() else {
+            return
+        }
+        let reference = ReferenceLeafKernel()
+        let iterator = iterator
+        let table = LeafNodeTable(structure: iterator)
+        try await metal.load(table: table)
+        try await reference.load(table: table)
+        let compiler = LeafProgramCompiler(table: table)
+        var code: [Int32] = []
+        var requests: [Int32] = []
+        for raw in Self.expressions {
+            let expression = try #require(LanguageExpression(rawValue: raw))
+            guard let program = compiler.compile(expression) else {
+                continue
+            }
+            let start = code.count / 4
+            code.append(contentsOf: program.code)
+            for index in table.nodeIndexes.values {
+                requests.append(contentsOf: [Int32(start), Int32(program.instructionCount), Int32(index)])
+            }
+        }
+        let expected = try await reference.run(code: code, requests: requests)
+        let actual = try await metal.run(code: code, requests: requests)
+        #expect(!expected.isEmpty)
+        #expect(actual == expected)
+    }
+    #endif
 
     /// Create a request.
     private func request(id: UUID, node: Node, expression: TCTLParser.Expression) -> JobEvaluationRequest {
