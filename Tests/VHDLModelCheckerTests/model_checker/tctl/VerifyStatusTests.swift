@@ -53,69 +53,119 @@
 // // or write to the Free Software Foundation, Inc., 51 Franklin Street,
 // // Fifth Floor, Boston, MA  02110-1301, USA.
 
-// import TCTLParser
-// @testable import VHDLModelChecker
-// import VHDLParsing
-// import XCTest
+import Foundation
+import TCTLParser
+import Testing
+@testable import VHDLModelChecker
+import VHDLParsing
 
-// /// Test class for ``VerifyStatus``.
-// final class VerifyStatusTests: XCTestCase {
+/// Test suite for ``VerifyStatus``.
+@Suite
+struct VerifyStatusTests {
 
-//     /// An expression that evaluates to `true` for `failureCount2Node`.
-//     let trueExp = TCTLParser.Expression.language(expression: .vhdl(expression: .conditional(
-//         expression: .comparison(value: .equality(
-//             lhs: .reference(variable: .variable(reference: .variable(name: .failureCount))),
-//             rhs: .literal(value: .integer(value: 2))
-//         ))
-//     )))
+    // swiftlint:disable force_unwrapping
 
-//     /// An expression that evaluates to `false` for `failureCount2Node`.
-//     let falseExp = TCTLParser.Expression.language(expression: .vhdl(expression: .conditional(
-//         expression: .comparison(value: .equality(
-//             lhs: .reference(variable: .variable(reference: .variable(name: .failureCount))),
-//             rhs: .literal(value: .integer(value: 3))
-//         ))
-//     )))
+    /// An expression used in the tests.
+    let expression = TCTLParser.Expression(rawValue: "A G x = true")!
 
-//     /// A `successor` status.
-//     var successor: VerifyStatus {
-//         .successor(expression: trueExp)
-//     }
+    /// A revisit expression used in the tests.
+    let revisit = RevisitExpression.required(
+        expression: TCTLParser.Expression(rawValue: "y = true")!
+    )
 
-//     /// A `revisitting` status.
-//     var revisitting: VerifyStatus {
-//         .revisitting(expression: trueExp, successors: [.skip(expression: falseExp)])
-//     }
+    // swiftlint:enable force_unwrapping
 
-//     /// Test the `isSuccessor` only returns `true` for `successor` cases.
-//     func testIsSuccessor() {
-//         XCTAssertFalse(VerifyStatus.completed.isSuccessor)
-//         XCTAssertTrue(successor.isSuccessor)
-//         XCTAssertFalse(revisitting.isSuccessor)
-//     }
+    /// A constraint used in the tests.
+    let constraints = [
+        ConstrainedStatement.lessThan(constraint: Constraint.time(amount: 10, unit: .us)),
+        ConstrainedStatement.greaterThan(constraint: Constraint.energy(amount: 15, unit: .uJ)),
+    ]
 
-//     /// Test the `isRevisitting` property only returns `true` for `revisitting` caes.
-//     func testIsRevisitting() {
-//         XCTAssertFalse(VerifyStatus.completed.isRevisitting)
-//         XCTAssertFalse(successor.isRevisitting)
-//         XCTAssertTrue(revisitting.isRevisitting)
-//     }
+    /// All statuses under test.
+    var statuses: [VerifyStatus] {
+        [
+            .successor(expression: expression),
+            .revisitting(expression: expression, precondition: revisit),
+            .addConstraints(expression: expression, constraints: constraints),
+        ]
+    }
 
-//     /// Test that the `description` is formatted correctly.
-//     func testDescription() {
-//         let skipTrue = Successor.skip(expression: trueExp)
-//         let skipFalse = Successor.skip(expression: falseExp)
-//         XCTAssertEqual(VerifyStatus.completed.description, "completed")
-//         XCTAssertEqual(successor.description, "successor(\(trueExp.rawValue))")
-//         XCTAssertEqual(
-//             revisitting.description, "revisitting(\(trueExp.rawValue), [\(skipFalse.description)])"
-//         )
-//         XCTAssertEqual(
-//             VerifyStatus.revisitting(
-//                 expression: trueExp, successors: [skipFalse, skipTrue]
-//             ).description,
-//             "revisitting(\(trueExp.rawValue), [\(skipFalse.description), \(skipTrue.description)])"
-//         )
-//     }
+    /// Test the description of a successor.
+    @Test
+    func successorDescription() {
+        let status = VerifyStatus.successor(expression: expression)
+        #expect(status.description == "successor(" + expression.rawValue + ")")
+    }
 
-// }
+    /// Test the description of a revisitting status.
+    @Test
+    func revisittingDescription() {
+        let status = VerifyStatus.revisitting(expression: expression, precondition: revisit)
+        #expect(status.description == "revisitting(" + expression.rawValue + ", " + revisit.description + ")")
+    }
+
+    /// Test the description of an addConstraints status.
+    @Test
+    func addConstraintsDescription() {
+        let status = VerifyStatus.addConstraints(expression: expression, constraints: constraints)
+        #expect(
+            status.description
+                == ("addConstraints(" + expression.rawValue + ", " + constraints.description
+                    + ")")
+        )
+    }
+
+    /// Test the description of an addConstraints status with no constraints.
+    @Test
+    func addConstraintsEmptyDescription() {
+        let status = VerifyStatus.addConstraints(expression: expression, constraints: [])
+        #expect(status.description == "addConstraints(" + expression.rawValue + ", [])")
+    }
+
+    /// Test that `isSuccessor` is only true for successors.
+    @Test
+    func isSuccessor() {
+        #expect(statuses.map(\.isSuccessor) == [true, false, false])
+    }
+
+    /// Test that `isRevisitting` is only true for revisitting statuses.
+    @Test
+    func isRevisitting() {
+        #expect(statuses.map(\.isRevisitting) == [false, true, false])
+    }
+
+    /// Test equality and hashing.
+    @Test
+    func equalityAndHashing() {
+        // swiftlint:disable:next force_unwrapping
+        let other = TCTLParser.Expression(rawValue: "E F y = true")!
+        for (index, status) in statuses.enumerated() {
+            #expect(status == statuses[index])
+            #expect(Set([status, statuses[index]]).count == 1)
+            for (otherIndex, otherStatus) in statuses.enumerated() where otherIndex != index {
+                #expect(status != otherStatus)
+            }
+        }
+        #expect(VerifyStatus.successor(expression: expression) != .successor(expression: other))
+        #expect(
+            VerifyStatus.revisitting(expression: expression, precondition: revisit)
+                != .revisitting(expression: expression, precondition: .skip(expression: other))
+        )
+        #expect(
+            VerifyStatus.addConstraints(expression: expression, constraints: constraints)
+                != .addConstraints(expression: expression, constraints: [])
+        )
+    }
+
+    /// Test that all statuses survive an encode/decode round trip.
+    @Test
+    func codableRoundTrip() throws {
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        for status in statuses {
+            let data = try encoder.encode(status)
+            #expect(try decoder.decode(VerifyStatus.self, from: data) == status)
+        }
+    }
+
+}

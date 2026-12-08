@@ -62,6 +62,55 @@ import VHDLKripkeStructures
 @Suite
 final class ConstrainedStatementVerifyTests: KripkeStructureTestable {
 
+    /// Expected results for the relations `[lhs > rhs, lhs == rhs, lhs < rhs]`.
+    private typealias Relations = [Bool]
+
+    /// The details of a cost violation.
+    private struct Violation {
+
+        /// The node that caused the violation.
+        let node: Node
+
+        /// The cost that violated the constraint.
+        let cost: Cost
+
+        /// The constraint that was violated.
+        let constraint: ConstrainedStatement
+
+    }
+
+    /// The kinds of statements ordered as `equal, greaterThan, greaterThanOrEqual, lessThan,
+    /// lessThanOrEqual, notEqual`.
+    private let builders: [(Constraint) -> ConstrainedStatement] = [
+        { .equal(constraint: $0) },
+        { .greaterThan(constraint: $0) },
+        { .greaterThanOrEqual(constraint: $0) },
+        { .lessThan(constraint: $0) },
+        { .lessThanOrEqual(constraint: $0) },
+        { .notEqual(constraint: $0) },
+    ]
+
+    /// The result is always false.
+    private let never: Relations = [false, false, false]
+
+    /// The result is always true.
+    private let always: Relations = [true, true, true]
+
+    /// The result is true when `lhs > rhs`.
+    private let greater: Relations = [true, false, false]
+
+    /// The result is true when `lhs >= rhs`.
+    private let greaterOrEqual: Relations = [true, true, false]
+
+    /// The result is true when `lhs < rhs`.
+    private let less: Relations = [false, false, true]
+
+    /// The result is true when `lhs <= rhs`.
+    private let lessOrEqual: Relations = [false, true, true]
+
+    /// The granularity used for the max and min tests.
+    private let granularity = ScientificQuantity(amount: 1, unit: .us)
+
     /// Call parent initialiser.
     override init() {
         super.init()
@@ -170,6 +219,159 @@ final class ConstrainedStatementVerifyTests: KripkeStructureTestable {
             .verify(node: failureCount2Node, cost: cost)
         try ConstrainedStatement.greaterThanOrEqual(constraint: constraint10mJ)
             .verify(node: failureCount2Node, cost: cost)
+    }
+
+    /// Test `isTime` and `isEnergy`.
+    @Test
+    func testIsTimeAndIsEnergy() {
+        for builder in builders {
+            #expect(builder(constraint10us).isTime)
+            #expect(!builder(constraint10us).isEnergy)
+            #expect(!builder(constraint10mJ).isTime)
+            #expect(builder(constraint10mJ).isEnergy)
+        }
+    }
+
+    /// Test `isMaxGreaterThan` for every combination of statements.
+    @Test
+    func testIsMaxGreaterThan() {
+        let expected: [[Relations]] = [
+            [greater, never, never, greaterOrEqual, greater, never],
+            [greater, never, never, greater, greaterOrEqual, never],
+            [greater, never, never, greaterOrEqual, greater, never],
+            [greater, never, never, greater, greater, never],
+            [greater, never, never, greaterOrEqual, greater, never],
+            [never, never, never, never, never, never],
+        ]
+        for (row, lhs) in builders.enumerated() {
+            for (column, rhs) in builders.enumerated() {
+                let result = relations({ $0.isMaxGreaterThan(value: $1) }, lhs: lhs, rhs: rhs)
+                #expect(result == expected[row][column], "row \(row), column \(column)")
+            }
+        }
+    }
+
+    /// Test `isMinLessThan` for every combination of statements.
+    @Test
+    func testIsMinLessThan() {
+        let expected: [[Relations]] = [
+            [less, lessOrEqual, less, never, never, never],
+            [less, less, less, never, never, never],
+            [less, lessOrEqual, less, never, never, never],
+            [always, always, always, never, never, never],
+            [always, always, always, never, never, never],
+            [always, always, always, always, always, always],
+        ]
+        for (row, lhs) in builders.enumerated() {
+            for (column, rhs) in builders.enumerated() {
+                let result = relations({ $0.isMinLessThan(value: $1) }, lhs: lhs, rhs: rhs)
+                #expect(result == expected[row][column], "row \(row), column \(column)")
+            }
+        }
+    }
+
+    /// Test `max` for each type of statement.
+    @Test
+    func testMax() throws {
+        let quantity = constraint10us.quantity
+        // Order: equal, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, notEqual.
+        let expected: [ScientificQuantity] = [quantity, .max, .max, quantity - granularity, quantity, .max]
+        for (builder, value) in zip(builders, expected) {
+            #expect(try builder(constraint10us).max(granularity: granularity) == value)
+        }
+    }
+
+    /// Test `max` for a strict constraint that is smaller than or equal to the granularity.
+    @Test
+    func testMaxLessThanSmallerThanGranularity() throws {
+        let one = Constraint.time(amount: 1, unit: .us)
+        let statement = ConstrainedStatement.lessThan(constraint: one)
+        #expect(try statement.max(granularity: granularity) == .zero)
+        #expect(try statement.max(granularity: ScientificQuantity(amount: 10, unit: .us)) == .zero)
+    }
+
+    /// Test `max` throws for a strict constraint of zero.
+    @Test
+    func testMaxLessThanZeroThrows() {
+        let zero = Constraint.time(amount: 0, unit: .us)
+        #expect(throws: ModelCheckerError.internalError) {
+            try ConstrainedStatement.lessThan(constraint: zero).max(granularity: granularity)
+        }
+    }
+
+    /// Test `min` for each type of statement.
+    @Test
+    func testMin() throws {
+        let quantity = constraint10us.quantity
+        // Order: equal, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, notEqual.
+        let expected: [ScientificQuantity] = [
+            quantity, quantity + granularity, quantity, .zero, .zero, .zero,
+        ]
+        for (builder, value) in zip(builders, expected) {
+            #expect(try builder(constraint10us).min(granularity: granularity) == value)
+        }
+    }
+
+    /// Test `min` for `notEqual` constraints.
+    @Test
+    func testMinNotEqual() throws {
+        let zero = Constraint.time(amount: 0, unit: .us)
+        let notEqualZero = ConstrainedStatement.notEqual(constraint: zero)
+        let notEqual10us = ConstrainedStatement.notEqual(constraint: constraint10us)
+        #expect(try notEqualZero.min(granularity: granularity) == granularity)
+        #expect(try notEqual10us.min(granularity: granularity) == .zero)
+    }
+
+    /// Test the boundaries of `verify` for time.
+    @Test
+    func testVerifyBoundaries() throws {
+        try ConstrainedStatement.lessThanOrEqual(constraint: constraint100us)
+            .verify(node: failureCount2Node, cost: cost)
+        try ConstrainedStatement.greaterThanOrEqual(constraint: constraint100us)
+            .verify(node: failureCount2Node, cost: cost)
+        #expect(violation(of: .lessThan(constraint: constraint100us)) != nil)
+        #expect(violation(of: .greaterThan(constraint: constraint100us)) != nil)
+        #expect(violation(of: .notEqual(constraint: constraint100us)) != nil)
+    }
+
+    /// Test `verify` reports the node, cost and constraint that caused the violation.
+    @Test
+    func testVerifyViolationDetails() {
+        let timeStatement = ConstrainedStatement.lessThan(constraint: constraint10us)
+        let timeViolation = violation(of: timeStatement)
+        #expect(timeViolation?.node == failureCount2Node)
+        #expect(timeViolation?.cost == cost)
+        #expect(timeViolation?.constraint == timeStatement)
+        let energyStatement = ConstrainedStatement.greaterThan(constraint: constraint200mJ)
+        let energyViolation = violation(of: energyStatement)
+        #expect(energyViolation?.node == failureCount2Node)
+        #expect(energyViolation?.cost == cost)
+        #expect(energyViolation?.constraint == energyStatement)
+    }
+
+    /// Evaluate a comparison for the three relations of `lhs` to `rhs`.
+    private func relations(
+        _ compare: (ConstrainedStatement, ConstrainedStatement) -> Bool,
+        lhs: (Constraint) -> ConstrainedStatement,
+        rhs: (Constraint) -> ConstrainedStatement
+    ) -> Relations {
+        [
+            compare(lhs(constraint100us), rhs(constraint10us)),
+            compare(lhs(constraint10us), rhs(constraint10us)),
+            compare(lhs(constraint10us), rhs(constraint100us)),
+        ]
+    }
+
+    /// Get the violation from verifying a statement, if there is one.
+    private func violation(of statement: ConstrainedStatement) -> Violation? {
+        do {
+            try statement.verify(node: failureCount2Node, cost: cost)
+            return nil
+        } catch VerificationError.costViolation(let node, let cost, let constraint) {
+            return Violation(node: node, cost: cost, constraint: constraint)
+        } catch {
+            return nil
+        }
     }
 
 }

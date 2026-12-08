@@ -79,4 +79,58 @@ struct NodeEdgeTests {
         #expect(nodeEdge.destination == id)
     }
 
+    /// Test edges with the same cost and destination are equal, even when they are different instances.
+    @Test
+    func testEquality() {
+        let edge = NodeEdge(cost: cost, destination: id)
+        let same = NodeEdge(cost: cost, destination: id)
+        // swiftlint:disable:next identical_operands
+        #expect(edge == edge)
+        #expect(edge == same)
+        #expect(edge !== same)
+    }
+
+    /// Test edges differing in any stored property are not equal.
+    @Test
+    func testInequality() {
+        let edge = NodeEdge(cost: cost, destination: id)
+        let otherTime = Cost(time: ScientificQuantity(coefficient: 2, exponent: 2), energy: cost.energy)
+        let otherEnergy = Cost(time: cost.time, energy: ScientificQuantity(coefficient: 26, exponent: 1))
+        #expect(edge != NodeEdge(cost: otherTime, destination: id))
+        #expect(edge != NodeEdge(cost: otherEnergy, destination: id))
+        #expect(edge != NodeEdge(cost: cost, destination: UUID()))
+    }
+
+    /// Test equal edges have equal hashes and are de-duplicated in sets.
+    @Test
+    func testHashing() {
+        let edge = NodeEdge(cost: cost, destination: id)
+        let same = NodeEdge(cost: cost, destination: id)
+        let other = NodeEdge(cost: cost, destination: UUID())
+        #expect(edge.hashValue == same.hashValue)
+        #expect(Set([edge, same]).count == 1)
+        #expect(Set([edge, other]).count == 2)
+        #expect([edge: 1][same] == 1)
+    }
+
+    /// Test an edge survives an encode/decode round trip.
+    @Test
+    func testCodable() throws {
+        let edge = NodeEdge(cost: cost, destination: id)
+        let data = try JSONEncoder().encode(edge)
+        let decoded = try JSONDecoder().decode(NodeEdge.self, from: data)
+        #expect(decoded == edge)
+        #expect(decoded.cost == cost)
+        #expect(decoded.destination == id)
+    }
+
+    /// Test decoding fails when a property is missing.
+    @Test
+    func testDecodeMissingProperty() throws {
+        let data = try JSONEncoder().encode(["destination": id])
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(NodeEdge.self, from: data)
+        }
+    }
+
 }
