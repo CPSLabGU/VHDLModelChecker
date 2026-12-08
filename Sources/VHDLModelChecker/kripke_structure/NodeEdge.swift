@@ -57,7 +57,7 @@ import Foundation
 import VHDLKripkeStructures
 
 /// An edge between two `KripkeNode`s.
-class NodeEdge: Equatable, Hashable, Codable {
+final class NodeEdge: Equatable, Hashable, Codable, Sendable {
 
     /// The cost of taking this edge.
     let cost: Cost

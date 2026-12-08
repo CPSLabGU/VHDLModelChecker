@@ -132,31 +132,26 @@ actor InMemoryDataStore: JobStorable {
         self.pendingJobs.append(job.id)
     }
 
-    /// Claim a batch of pending jobs with at most one job per session.
+    /// Claim the run of batchable jobs at the top of the queue of pending jobs.
     func claimBatch(limit: Int) throws -> [Job] {
         guard limit > 0 else {
             return []
         }
-        var indexes: [Int] = []
         var claimedJobs: [Job] = []
-        for index in self.pendingJobs.indices.reversed() {
+        for id in self.pendingJobs.reversed() {
             guard claimedJobs.count < limit else {
                 break
             }
-            let job = try self.job(withId: self.pendingJobs[index])
-            guard job.isIndependent else {
+            let job = try self.job(withId: id)
+            guard job.isBatchable else {
                 if claimedJobs.isEmpty {
-                    indexes.append(index)
                     claimedJobs.append(job)
                 }
                 break
             }
-            indexes.append(index)
             claimedJobs.append(job)
         }
-        for index in indexes {
-            self.pendingJobs.remove(at: index)
-        }
+        self.pendingJobs.removeLast(claimedJobs.count)
         for job in claimedJobs {
             if let id = job.session {
                 try self.decrementSession(id: id)

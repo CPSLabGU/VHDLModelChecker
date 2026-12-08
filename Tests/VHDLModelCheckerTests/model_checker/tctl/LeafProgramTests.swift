@@ -1,0 +1,205 @@
+import Foundation
+import TCTLParser
+import Testing
+import VHDLKripkeStructures
+@testable import VHDLModelChecker
+import VHDLParsing
+
+// swiftlint:disable missing_docs
+// swiftlint:disable force_unwrapping
+
+/// Tests that the GPU programs and batch evaluator behave exactly like the CPU evaluation of leaves.
+@Suite
+struct LeafProgramTests {
+
+    /// The expressions to compare.
+    static let expressions: [String] = [
+        "true", "false", "b1 and b2", "b1 or b2", "not b1", "b1 and missing", "b1 or missing", "b2 and missing",
+        "b2 or missing", "not missing", "executeOnEntry and b1", "not executeOnEntry", "(b1) and (b1)",
+        "b1 = true", "b1 = false", "b2 = true", "b1 /= true",
+        "n = 5", "n /= 5", "n > 4", "n > 5", "n >= 5", "n < 5", "n <= 5", "n > 100", "n < 100",
+        "n = true", "b1 = 5", "bt = '1'", "bt = '0'", "lg = '1'", "lg = 'U'", "lg = 'Z'", "bt /= '1'",
+        "d = 2.5", "d > 1", "d = 2", "v = \"0101\"",
+        "missing = true", "missing > 1", "missing /= true", "missing < 1",
+        "currentState = A", "currentState = B", "currentState = Z", "nextState = B", "nextState /= B",
+        "currentState = true", "executeOnEntry = true", "executeOnEntry = false",
+        "executeOnEntry = 1", "b1 = true and b2 = true", "b1 = true and n > 3", "b1 = true or b2 = true",
+        "b1 = true or missing = true", "b2 = true and missing = true", "b2 = true or missing = true",
+        "missing = true and b2 = true", "b1 = true xor b2 = true", "b1 = true xor b1 = true",
+        "b1 = true nand b2 = true", "b1 = true nor b2 = true", "b1 = true xnor b1 = true",
+        "b1 = true xnor b2 = true", "not (b1 = true)", "not (missing = true)",
+        "(b1 = true and (n > 3 or b2 = true)) and not (bt = '0')", "bt = lg", "n = b1", "n > b1",
+    ]
+
+    /// The expressions that use literals the GPU does not support.
+    static let unsupported: Set<String> = ["d = 2.5", "v = \"0101\""]
+
+    /// The properties of the nodes.
+    private let names = ["b1", "b2", "n", "bt", "lg", "d", "v"].map { VariableName(rawValue: $0)! }
+
+    /// The structure that is verified.
+    private var iterator: KripkeStructureIterator {
+        let states = ["A", "B", "C"].map { VariableName(rawValue: $0)! }
+        let logics: [LogicLiteral] = [.high, .low, .uninitialized, .highImpedance]
+        var nodes: [Node] = []
+        for index in 0..<12 {
+            var properties: [VariableName: SignalLiteral] = [:]
+            properties[names[0]] = .boolean(value: index % 2 == 0)
+            properties[names[1]] = .boolean(value: false)
+            properties[names[2]] = .integer(value: index)
+            properties[names[3]] = .bit(value: index % 3 == 0 ? .high : .low)
+            properties[names[4]] = .logic(value: logics[index % 4])
+            properties[names[5]] = .decimal(value: Double(index) / 2)
+            properties[names[6]] = .vector(value: .bits(value: BitVector(values: [.high, .low, .high, .low])))
+            nodes.append(
+                Node(
+                    type: .read,
+                    currentState: states[index % 3],
+                    executeOnEntry: index % 2 == 0,
+                    nextState: states[(index + 1) % 3],
+                    properties: properties
+                )
+            )
+        }
+        var edges: [Node: [Edge]] = [:]
+        for (index, node) in nodes.enumerated() {
+            edges[node] = [Edge(target: nodes[(index + 1) % nodes.count], cost: .zero)]
+        }
+        return KripkeStructureIterator(
+            structure: KripkeStructure(nodes: nodes, edges: edges, initialStates: [nodes[0]])
+        )
+    }
+
+    /// The program of an expression gives the same result as the CPU, or defers to the CPU.
+    @Test(arguments: expressions)
+    func programsMatchCPU(raw: String) throws {
+        let expression = try #require(LanguageExpression(rawValue: raw))
+        let iterator = iterator
+        let table = LeafNodeTable(structure: iterator)
+        guard let program = LeafProgramCompiler(table: table).compile(expression) else {
+            #expect(Self.unsupported.contains(raw), "\(raw) should compile")
+            return
+        }
+        for (id, node) in iterator.nodes {
+            let value = program.evaluate(node: try #require(table.nodeIndexes[id]), table: table)
+            switch Result(catching: { try expression.verify(node: node) }) {
+            case .success:
+                #expect(value == LeafValue.satisfied || value == LeafValue.unsupported, "\(raw)")
+            case .failure(let error as VerificationError):
+                _ = error
+                #expect(value == LeafValue.unsatisfied || value == LeafValue.unsupported, "\(raw)")
+            case .failure:
+                #expect(value == LeafValue.error || value == LeafValue.unsupported, "\(raw)")
+            }
+        }
+    }
+
+    /// Expressions that use unsupported literals are not compiled.
+    @Test
+    func unsupportedLiteralsAreNotCompiled() throws {
+        let table = LeafNodeTable(structure: iterator)
+        let compiler = LeafProgramCompiler(table: table)
+        for raw in ["d = 2.5", "v = \"0101\"", "n = 5000000000"] {
+            let expression = try #require(LanguageExpression(rawValue: raw))
+            #expect(compiler.compile(expression) == nil, "\(raw)")
+        }
+        let supported = try #require(LanguageExpression(rawValue: "n = 5"))
+        #expect(compiler.compile(supported) != nil)
+    }
+
+    /// Cells that the GPU cannot represent are deferred to the CPU.
+    @Test
+    func unsupportedCellsDefer() throws {
+        let iterator = iterator
+        let table = LeafNodeTable(structure: iterator)
+        let expression = try #require(LanguageExpression(rawValue: "d > 1"))
+        let program = try #require(LeafProgramCompiler(table: table).compile(expression))
+        let key = try #require(iterator.nodes.keys.first)
+        let index = try #require(table.nodeIndexes[key])
+        #expect(program.evaluate(node: index, table: table) == LeafValue.unsupported)
+    }
+
+    /// The batch evaluator returns the same outcomes as the CPU evaluator.
+    @Test(arguments: [1, 1000])
+    func batchEvaluatorMatchesCPU(minimumBatchSize: Int) async throws {
+        let iterator = iterator
+        var requests: [JobEvaluationRequest] = []
+        for raw in Self.expressions {
+            let expression = try #require(LanguageExpression(rawValue: raw))
+            for (id, node) in iterator.nodes {
+                requests.append(request(id: id, node: node, expression: .language(expression: expression)))
+            }
+        }
+        let negated = try #require(LanguageExpression(rawValue: "b1 = true"))
+        let nonLeaf = TCTLParser.Expression.not(expression: .language(expression: negated))
+        for (id, node) in iterator.nodes {
+            requests.append(request(id: id, node: node, expression: nonLeaf))
+        }
+        let anyNode = try #require(iterator.nodes.values.first)
+        requests.append(request(id: UUID(), node: anyNode, expression: requests[0].expression))
+        let evaluator = LeafJobBatchEvaluator(
+            kernel: ReferenceLeafKernel(),
+            minimumBatchSize: minimumBatchSize
+        )
+        await evaluator.prepare(structure: iterator)
+        let results = await evaluator.evaluate(requests)
+        let expected = await CPUJobBatchEvaluator(maxConcurrency: 1).evaluate(requests)
+        #expect(results.count == requests.count)
+        for (index, pair) in zip(results, expected).enumerated() {
+            #expect(describe(pair.0) == describe(pair.1), "request \(index)")
+        }
+    }
+
+    /// A kernel that fails causes the CPU to evaluate the batch.
+    @Test
+    func failingKernelFallsBack() async throws {
+        let iterator = iterator
+        let leaf = try #require(LanguageExpression(rawValue: "b1 = true"))
+        let expression = TCTLParser.Expression.language(expression: leaf)
+        let requests = iterator.nodes.map { request(id: $0.key, node: $0.value, expression: expression) }
+        let evaluator = LeafJobBatchEvaluator(kernel: FailingKernel(), minimumBatchSize: 1)
+        await evaluator.prepare(structure: iterator)
+        let results = await evaluator.evaluate(requests)
+        let expected = await CPUJobBatchEvaluator(maxConcurrency: 1).evaluate(requests)
+        #expect(results.map(describe) == expected.map(describe))
+    }
+
+    /// Create a request.
+    private func request(id: UUID, node: Node, expression: TCTLParser.Expression) -> JobEvaluationRequest {
+        JobEvaluationRequest(
+            nodeId: id,
+            expression: expression,
+            node: node,
+            inCycle: false,
+            hasInvalidSuccessors: false
+        )
+    }
+
+    /// Describe the outcome of an evaluation.
+    private func describe(_ result: Result<JobEvaluation, any Error>) -> String {
+        switch result {
+        case .success(let evaluation):
+            return "success \(evaluation.results.count) \(evaluation.invalidResults.count)"
+        case .failure(let error as VerificationError):
+            return "verification \(error)"
+        case .failure(let error):
+            return "error \(error)"
+        }
+    }
+
+}
+
+/// A kernel that always fails.
+private struct FailingKernel: LeafKernel {
+
+    /// Fail.
+    func load(table: LeafNodeTable) async throws {
+        throw ModelCheckerError.internalError
+    }
+
+    /// Fail.
+    func run(code: [Int32], requests: [Int32]) async throws -> [Int32] {
+        throw ModelCheckerError.internalError
+    }
+
+}

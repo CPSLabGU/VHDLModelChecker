@@ -93,7 +93,9 @@ final class TCTLModelChecker<T> where T: JobStorable {
     private let evaluator: any JobBatchEvaluating
 
     /// The maximum number of jobs to process in a single batch.
-    private let maxConcurrency: Int
+    private var batchSize: Int {
+        max(1, evaluator.preferredBatchSize)
+    }
 
     /// Whether to enable debug prints.
     private var debug = false
@@ -102,19 +104,18 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///
     /// - Parameters:
     ///   - store: The store to use when storing pending jobs.
-    ///   - maxConcurrency: The maximum number of jobs evaluated concurrently. A value of 1 (or less)
-    ///     processes jobs serially. Jobs within the same session are always processed sequentially.
-    ///   - evaluator: The evaluator to use for batches of jobs. Defaults to a CPU evaluator limited to
+    ///   - maxConcurrency: The maximum number of jobs evaluated concurrently by the default CPU evaluator.
+    ///     A value of 1 (or less) processes jobs serially. This is ignored when `evaluator` is provided.
+    ///   - evaluator: The evaluator to use for batches of jobs. The number of jobs processed in a batch is
+    ///     the preferred batch size of the evaluator. Defaults to a CPU evaluator limited to
     ///     `maxConcurrency` concurrent evaluations.
     init(
         store: T,
         maxConcurrency: Int = ProcessInfo.processInfo.activeProcessorCount,
         evaluator: (any JobBatchEvaluating)? = nil
     ) {
-        let concurrency = max(1, maxConcurrency)
         self.store = store
-        self.maxConcurrency = concurrency
-        self.evaluator = evaluator ?? CPUJobBatchEvaluator(maxConcurrency: concurrency)
+        self.evaluator = evaluator ?? CPUJobBatchEvaluator(maxConcurrency: max(1, maxConcurrency))
     }
 
     /// Verify a Kripke structure against a TCTL specification.
@@ -123,6 +124,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - specification: The specification to verify `structure` against.
     func check(structure: KripkeStructureIterator, specification: Specification) async throws {
         try await self.store.reset()
+        await self.evaluator.prepare(structure: structure)
         let clock = ContinuousClock()
         let totalRequirements = specification.requirements.count
         for (index, expression) in specification.requirements.enumerated() {
@@ -149,7 +151,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
             }
             // fflush(stdout)
             let elapsedTime = try await clock.measure {
-                while case let jobs = try await self.store.claimBatch(limit: self.maxConcurrency),
+                while case let jobs = try await self.store.claimBatch(limit: self.batchSize),
                     !jobs.isEmpty
                 {
                     try await handleBatch(jobs, structure: structure)
@@ -209,6 +211,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 if case .evaluate(let node, let successors, let invalidSuccessors) = preparedJob {
                     requests.append(
                         JobEvaluationRequest(
+                            nodeId: job.nodeId,
                             expression: job.expression,
                             node: node,
                             inCycle: self.inCycle(job: job, edges: successors),
@@ -231,8 +234,12 @@ final class TCTLModelChecker<T> where T: JobStorable {
         for (index, job) in jobs.enumerated() {
             do {
                 try await self.store.complete(job: job)
+                var preparedJob = try prepared[index].get()
+                if jobs.count > 1, try await sessionFailed(job: job, prepared: preparedJob) {
+                    preparedJob = .finished
+                }
                 try await apply(
-                    try prepared[index].get(),
+                    preparedJob,
                     evaluation: evaluationsByJob[index],
                     job: job,
                     structure: structure
@@ -243,6 +250,23 @@ final class TCTLModelChecker<T> where T: JobStorable {
         }
         if let firstError {
             throw firstError
+        }
+    }
+
+    /// Whether a job should be skipped because an earlier job in the same batch failed its session.
+    ///
+    /// Jobs are prepared before the results of the batch are applied, so a job prepared for evaluation
+    /// may belong to a session that has since failed. When jobs are processed one at a time, those jobs are
+    /// skipped, so the same decision is made here.
+    private func sessionFailed(job: Job, prepared: PreparedJob) async throws -> Bool {
+        guard let session = job.session else {
+            return false
+        }
+        switch prepared {
+        case .evaluate, .newSession:
+            return try await self.store.error(session: session) != nil
+        default:
+            return false
         }
     }
 

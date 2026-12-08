@@ -55,13 +55,21 @@
 
 import Foundation
 
-import Foundation
-
 /// A type that evaluates batches of independent jobs.
 ///
 /// Implementations must be free of side effects on the job store. This allows the evaluation of a batch
 /// to be offloaded to alternative backends.
 protocol JobBatchEvaluating: Sendable {
+
+    /// The number of jobs the evaluator prefers to receive in a single batch.
+    var preferredBatchSize: Int { get }
+
+    /// Prepare the evaluator for verifying jobs against a structure.
+    ///
+    /// This is called once before the first batch is evaluated. Evaluators that pack the structure for a
+    /// different device should do so here. The default implementation does nothing.
+    /// - Parameter structure: The structure that will be verified.
+    func prepare(structure: KripkeStructureIterator) async
 
     /// Evaluate a batch of requests.
     /// - Parameter requests: The requests to evaluate.
@@ -70,11 +78,23 @@ protocol JobBatchEvaluating: Sendable {
 
 }
 
+extension JobBatchEvaluating {
+
+    /// Do nothing.
+    func prepare(structure: KripkeStructureIterator) async {}
+
+}
+
 /// Evaluates batches of jobs on the CPU with a bounded number of concurrent tasks.
 struct CPUJobBatchEvaluator: JobBatchEvaluating {
 
     /// The maximum number of requests evaluated concurrently. Values below 2 evaluate serially.
     let maxConcurrency: Int
+
+    /// The number of jobs evaluated concurrently.
+    var preferredBatchSize: Int {
+        maxConcurrency
+    }
 
     /// Create an evaluator.
     /// - Parameter maxConcurrency: The maximum number of requests evaluated concurrently.

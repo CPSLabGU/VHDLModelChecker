@@ -257,17 +257,34 @@ struct InMemoryDataStoreTests {
         #expect(try await store.claimBatch(limit: 5).isEmpty)
     }
 
-    /// Test jobs in a session are never batched with other jobs.
+    /// Test jobs that explore successors are never batched with other jobs.
     @Test
-    func claimBatchTakesSessionJobsAlone() async throws {
+    func claimBatchTakesNonLeafJobsAlone() async throws {
         let session = UUID()
         let independent = try await store.addJob(data: makeData())
-        let first = try await store.addJob(data: makeData(session: session))
-        let second = try await store.addJob(data: makeData(session: session))
+        let first = try await store.addJob(data: makeData(session: session, leaf: false))
+        let second = try await store.addJob(data: makeData(session: session, leaf: false))
         let batch = try await store.claimBatch(limit: 8)
         #expect(batch.map(\.id) == [second])
         #expect(try await store.claimBatch(limit: 8).map(\.id) == [first])
         #expect(try await store.claimBatch(limit: 8).map(\.id) == [independent])
+    }
+
+    /// Test leaf jobs in the same session are batched, and a non-leaf job ends the run.
+    @Test
+    func claimBatchTakesLeafJobsTogether() async throws {
+        let session = UUID()
+        let nonLeaf = try await store.addJob(data: makeData(session: UUID(), leaf: false))
+        let first = try await store.addJob(data: makeData(session: session))
+        let second = try await store.addJob(data: makeData(session: session))
+        let batch = try await store.claimBatch(limit: 8)
+        #expect(batch.map(\.id) == [second, first])
+        #expect(try await store.isComplete(session: session) == false)
+        for job in batch {
+            try await store.complete(job: job)
+        }
+        #expect(try await store.isComplete(session: session))
+        #expect(try await store.claimBatch(limit: 8).map(\.id) == [nonLeaf])
     }
 
     /// Test claimed jobs keep their session incomplete until completed.
@@ -386,11 +403,13 @@ struct InMemoryDataStoreTests {
         nodeId: UUID = UUID(),
         history: Set<UUID> = [],
         currentBranch: [UUID] = [],
-        session: UUID? = nil
+        session: UUID? = nil,
+        leaf: Bool = true
     ) -> JobData {
-        JobData(
+        let language = TCTLParser.Expression.language(expression: .vhdl(expression: .true))
+        return JobData(
             nodeId: nodeId,
-            expression: .language(expression: .vhdl(expression: .true)),
+            expression: leaf ? language : .not(expression: language),
             history: history,
             currentBranch: currentBranch,
             historyExpression: nil,

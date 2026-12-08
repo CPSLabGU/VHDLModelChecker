@@ -54,8 +54,6 @@
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
 import Foundation
-
-import Foundation
 import TCTLParser
 import VHDLKripkeStructures
 
@@ -64,6 +62,9 @@ import VHDLKripkeStructures
 /// A request contains no references to the job store so that it may be evaluated on any thread (or a
 /// different compute backend) without synchronisation.
 struct JobEvaluationRequest: @unchecked Sendable {
+
+    /// The id of the node to verify the expression against.
+    let nodeId: UUID
 
     /// The expression to verify.
     let expression: TCTLParser.Expression

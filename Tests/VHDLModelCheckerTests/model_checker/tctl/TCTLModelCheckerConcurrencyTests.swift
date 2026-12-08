@@ -153,7 +153,19 @@ struct TCTLModelCheckerConcurrencyTests {
             structure: structure,
             specification: specification
         )
+        let evaluator = LeafJobBatchEvaluator(
+            kernel: ReferenceLeafKernel(),
+            preferredBatchSize: Self.parallelism,
+            minimumBatchSize: 1
+        )
+        let kernel = await outcome(
+            maxConcurrency: 1,
+            structure: structure,
+            specification: specification,
+            evaluator: evaluator
+        )
         #expect(serial == parallel)
+        #expect(serial == kernel)
         #expect(parallel == testCase.expected)
     }
 
@@ -168,13 +180,34 @@ struct TCTLModelCheckerConcurrencyTests {
         #expect(outcome == "unsatisfied")
     }
 
+    /// A kernel that sends leaf jobs to the kernel during a verification.
+    @Test
+    func kernelEvaluatesLeavesDuringVerification() async throws {
+        let kernel = CountingKernel()
+        let evaluator = LeafJobBatchEvaluator(kernel: kernel, preferredBatchSize: 8, minimumBatchSize: 1)
+        let specification = Specification(rawValue: "// spec:language VHDL\n\nE x = true W y = true")!
+        let result = await outcome(
+            maxConcurrency: 1,
+            structure: makeStructure(.weak),
+            specification: specification,
+            evaluator: evaluator
+        )
+        #expect(result == "passed")
+        #expect(await kernel.launched > 0)
+    }
+
     /// Run a verification and describe its outcome.
     private func outcome(
         maxConcurrency: Int,
         structure: KripkeStructureIterator,
-        specification: Specification
+        specification: Specification,
+        evaluator: (any JobBatchEvaluating)? = nil
     ) async -> String {
-        let checker = TCTLModelChecker(store: InMemoryDataStore(), maxConcurrency: maxConcurrency)
+        let checker = TCTLModelChecker(
+            store: InMemoryDataStore(),
+            maxConcurrency: maxConcurrency,
+            evaluator: evaluator
+        )
         do {
             try await checker.check(structure: structure, specification: specification)
             return "passed"
@@ -280,6 +313,28 @@ struct TCTLModelCheckerConcurrencyTests {
                 initialStates: [aNode]
             )
         )
+    }
+
+}
+
+/// A kernel that counts the programs it runs.
+private actor CountingKernel: LeafKernel {
+
+    /// The kernel doing the work.
+    private let base = ReferenceLeafKernel()
+
+    /// The number of programs launched.
+    private(set) var launched = 0
+
+    /// Load the nodes.
+    func load(table: LeafNodeTable) async throws {
+        try await base.load(table: table)
+    }
+
+    /// Run the programs.
+    func run(code: [Int32], requests: [Int32]) async throws -> [Int32] {
+        launched += requests.count / 3
+        return try await base.run(code: code, requests: requests)
     }
 
 }

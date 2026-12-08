@@ -86,9 +86,10 @@ protocol JobStorable: Actor {
     /// Atomically claim a batch of pending jobs from the top of the queue.
     ///
     /// Claimed jobs are removed from the queue of pending jobs but still count towards their session until
-    /// they are passed to ``complete(job:)``. Jobs that are ``Job/isIndependent`` are claimed together, up
-    /// to `limit`. Any other job takes part in a chain of jobs (a session or revisit) whose result depends
-    /// on processing order, so it is only ever claimed on its own, in the same order as ``next``.
+    /// they are passed to ``complete(job:)``. The batch is the consecutive run of ``Job/isBatchable`` jobs
+    /// at the top of the queue, up to `limit`. Any other job explores successors, which must happen depth
+    /// first, so it is only ever claimed on its own. Jobs are returned in the order ``next`` would have
+    /// returned them.
     ///
     /// - Parameter limit: The maximum number of jobs to claim.
     /// - Returns: The claimed jobs, which is empty when there are no pending jobs.

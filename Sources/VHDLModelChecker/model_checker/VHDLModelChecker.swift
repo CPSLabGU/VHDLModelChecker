@@ -55,6 +55,7 @@
 
 import Foundation
 import TCTLParser
+import VHDLArrangementStructures
 import VHDLKripkeStructures
 import VHDLParsing
 
@@ -70,16 +71,26 @@ public struct VHDLModelChecker {
     ///   - specification: The requirements to verify against the VHDL LLFSM.
     ///   - store: The store to use throughout the verification.
     ///   - path: The path to the store if required.
+    ///   - engine: The engine used to evaluate the language expressions of the specification. The GPU
+    ///     engine requires Metal and falls back to the CPU when it is unavailable.
     public func verify(
         structure: KripkeStructure,
         against specification: [RequirementsSpecification],
         store: VerificationStore = .inMemory,
-        path: String? = nil
+        path: String? = nil,
+        engine: Engine = .default
     ) async throws {
         switch store {
         case .inMemory:
+            var evaluator: LeafJobBatchEvaluator?
+            if engine == .GPU {
+                evaluator = LeafJobBatchEvaluator.gpu()
+                if evaluator == nil {
+                    print("The GPU engine is not available on this system. Falling back to the CPU.")
+                }
+            }
             try await self.verify(
-                checker: TCTLModelChecker(store: InMemoryDataStore()),
+                checker: TCTLModelChecker(store: InMemoryDataStore(), evaluator: evaluator),
                 structure: structure,
                 specification: specification
             )

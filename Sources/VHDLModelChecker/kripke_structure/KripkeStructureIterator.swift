@@ -58,7 +58,7 @@ import VHDLKripkeStructures
 
 /// An object storing the kripke structure in-memory and providing easy access to the underlying nodes and
 /// edges through identifiers.
-struct KripkeStructureIterator {
+struct KripkeStructureIterator: Sendable {
 
     /// The nodes in the Kripke structure.
     let nodes: [UUID: Node]

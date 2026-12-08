@@ -130,10 +130,30 @@ final class Job: Equatable, Hashable, Identifiable, Sendable {
     ///
     /// A job that belongs to a session, or that continues into another job on success or failure, is part
     /// of a chain whose result depends on the order its jobs are processed. Only jobs that are entirely
-    /// self-contained may be batched.
+    /// self-contained are independent.
     var isIndependent: Bool {
         data.session == nil && data.sessionRevisit == nil && data.successRevisit == nil
             && data.failRevisit == nil
+    }
+
+    /// Whether the job only verifies a language expression against its node.
+    ///
+    /// Such a job never creates successor jobs. It only reads its node, and either continues into its
+    /// revisits or fails its session.
+    var isLeaf: Bool {
+        if case .language = data.expression {
+            return true
+        }
+        return false
+    }
+
+    /// Whether the job may be claimed in a batch with other jobs.
+    ///
+    /// Jobs that explore successors must be explored depth first because the checker's cycle detection
+    /// relies on the history of the path that reached a node. Leaf jobs cannot affect that path, so a
+    /// consecutive run of them can be processed together.
+    var isBatchable: Bool {
+        isIndependent || isLeaf
     }
 
     /// Whether the job is within a constrained window.
