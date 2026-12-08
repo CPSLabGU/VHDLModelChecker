@@ -54,89 +54,92 @@
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
 import TCTLParser
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
-import XCTest
 
 /// Test class for `verify` function in `ConstrainedStatement` extensions.
+@Suite
 final class ConstrainedStatementVerifyTests: KripkeStructureTestable {
 
+    /// Call parent initialiser.
+    override init() {
+        super.init()
+    }
+
     /// Test the `constraint` computed property.
+    @Test
     func testConstraint() {
-        XCTAssertEqual(ConstrainedStatement.equal(constraint: constraint10us).constraint, constraint10us)
-        XCTAssertEqual(
-            ConstrainedStatement.greaterThan(constraint: constraint10us).constraint,
-            constraint10us
+        #expect(ConstrainedStatement.equal(constraint: constraint10us).constraint == constraint10us)
+        #expect(ConstrainedStatement.greaterThan(constraint: constraint10us).constraint == constraint10us)
+        #expect(ConstrainedStatement.lessThan(constraint: constraint10us).constraint == constraint10us)
+        #expect(
+            ConstrainedStatement.greaterThanOrEqual(constraint: constraint10us).constraint == constraint10us
         )
-        XCTAssertEqual(ConstrainedStatement.lessThan(constraint: constraint10us).constraint, constraint10us)
-        XCTAssertEqual(
-            ConstrainedStatement.greaterThanOrEqual(constraint: constraint10us).constraint,
-            constraint10us
-        )
-        XCTAssertEqual(
-            ConstrainedStatement.lessThanOrEqual(constraint: constraint10us).constraint,
-            constraint10us
-        )
-        XCTAssertEqual(ConstrainedStatement.notEqual(constraint: constraint10us).constraint, constraint10us)
+        #expect(ConstrainedStatement.lessThanOrEqual(constraint: constraint10us).constraint == constraint10us)
+        #expect(ConstrainedStatement.notEqual(constraint: constraint10us).constraint == constraint10us)
     }
 
     /// Test that `verify` fails correctly for time.
+    @Test
     func testFailingTime() {
-        XCTAssertThrowsError(
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.lessThan(constraint: constraint10us)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.lessThanOrEqual(constraint: constraint10us)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.equal(constraint: constraint10us)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.notEqual(constraint: constraint100us)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.greaterThan(constraint: constraint200us)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.greaterThanOrEqual(constraint: constraint200us)
                 .verify(node: failureCount2Node, cost: cost)
-        )
+        }
     }
 
     /// Tests that `verify` fails correctly for energy.
+    @Test
     func testFailingEnergy() {
-        XCTAssertThrowsError(
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.lessThan(constraint: constraint10mJ)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.lessThanOrEqual(constraint: constraint10mJ)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.equal(constraint: constraint10mJ)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.notEqual(constraint: constraint20mJ)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.greaterThan(constraint: constraint200mJ)
                 .verify(node: failureCount2Node, cost: cost)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ConstrainedStatement.greaterThanOrEqual(constraint: constraint200mJ)
                 .verify(node: failureCount2Node, cost: cost)
-        )
+        }
     }
 
     /// Test that `verify` succeeds correctly for time.
+    @Test
     func testSuccessTime() throws {
         try ConstrainedStatement.lessThan(constraint: constraint200us)
             .verify(node: failureCount2Node, cost: cost)
@@ -153,6 +156,7 @@ final class ConstrainedStatementVerifyTests: KripkeStructureTestable {
     }
 
     /// Test that `verify` succeeds correctly for energy.
+    @Test
     func testSuccessEnergy() throws {
         try ConstrainedStatement.lessThan(constraint: constraint200mJ)
             .verify(node: failureCount2Node, cost: cost)

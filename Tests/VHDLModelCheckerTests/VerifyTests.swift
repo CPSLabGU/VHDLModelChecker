@@ -55,16 +55,17 @@
 
 import Foundation
 import TCTLParser
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
 import VHDLParsing
-import XCTest
 
 // swiftlint:disable file_length
 // swiftlint:disable type_body_length
 
 /// Class that tests the various `verify` methods on `VHDL` types.
-final class VerifyTests: XCTestCase {
+@Suite
+struct VerifyTests {
 
     /// The kripke structure to test.
     let kripkeStructure = {
@@ -115,8 +116,9 @@ final class VerifyTests: XCTestCase {
     // swiftlint:disable function_body_length
 
     /// Test the equality expression.
+    @Test
     func testEquality() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .equality(
@@ -126,8 +128,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .equality(
@@ -143,8 +145,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .equality(
@@ -161,8 +163,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .equality(
@@ -172,8 +174,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .equality(
@@ -183,8 +185,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .equality(
@@ -194,8 +196,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .equality(
@@ -205,8 +207,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .equality(
@@ -216,12 +218,13 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the greater than expression.
+    @Test
     func testGreaterThan() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .greaterThan(
@@ -231,8 +234,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .greaterThan(
@@ -242,8 +245,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .greaterThan(
@@ -253,8 +256,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .greaterThan(
@@ -264,12 +267,13 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the not expression.
+    @Test
     func testNot() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(
                 expression: .not(
                     value: .conditional(
@@ -285,8 +289,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(
                 expression: .not(
                     value: .conditional(
@@ -302,12 +306,13 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the not equals expression.
+    @Test
     func testNotEquals() {
-        XCTAssertThrowsError(
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .notEquals(
@@ -317,8 +322,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .notEquals(
@@ -328,12 +333,13 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the greater than or equal expression.
+    @Test
     func testGreaterOrEqual() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .greaterThanOrEqual(
@@ -343,8 +349,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .greaterThanOrEqual(
@@ -354,8 +360,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .greaterThanOrEqual(
@@ -365,8 +371,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .greaterThanOrEqual(
@@ -376,8 +382,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .greaterThanOrEqual(
@@ -387,12 +393,13 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the less than expression.
+    @Test
     func testLessThan() {
-        XCTAssertThrowsError(
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThan(
@@ -402,8 +409,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThan(
@@ -413,8 +420,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThan(
@@ -424,8 +431,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThan(
@@ -435,12 +442,13 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the less than or equal expression.
+    @Test
     func testLessThanOrEqual() {
-        XCTAssertThrowsError(
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThanOrEqual(
@@ -450,8 +458,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThanOrEqual(
@@ -461,8 +469,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThanOrEqual(
@@ -472,8 +480,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThanOrEqual(
@@ -483,8 +491,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThanOrEqual(
@@ -494,8 +502,8 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(
                 expression: .comparison(
                     value: .lessThanOrEqual(
@@ -505,155 +513,164 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the and expression.
+    @Test
     func testAnd() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .and(lhs: trueExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .and(lhs: trueExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .and(lhs: falseExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .and(lhs: falseExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the or expression.
+    @Test
     func testOr() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .or(lhs: trueExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .or(lhs: trueExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .or(lhs: falseExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .or(lhs: falseExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the xor expression.
+    @Test
     func testXOR() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .xor(lhs: trueExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .xor(lhs: falseExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .xor(lhs: trueExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .xor(lhs: falseExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the nand expression.
+    @Test
     func testNAND() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .nand(lhs: trueExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .nand(lhs: falseExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .nand(lhs: falseExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .nand(lhs: trueExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the nor expression.
+    @Test
     func testNOR() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .nor(lhs: falseExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .nor(lhs: trueExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .nor(lhs: falseExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .nor(lhs: trueExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the xnor expression.
+    @Test
     func testXNOR() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .xnor(lhs: trueExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .xnor(lhs: falseExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .xnor(lhs: trueExp, rhs: falseExp))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .xnor(lhs: falseExp, rhs: trueExp))
                 .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the literal expression.
+    @Test
     func testLiteral() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.conditional(expression: .literal(value: true)).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.conditional(expression: .literal(value: false)).verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the precedence expression.
+    @Test
     func testPrecedence() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(expression: .and(lhs: trueExp, rhs: .precedence(value: trueExp)))
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try VHDLExpression.boolean(expression: .and(lhs: trueExp, rhs: .precedence(value: falseExp)))
                 .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the reference expression.
+    @Test
     func testReference() {
         guard failureCount2Node.executeOnEntry else {
-            XCTAssertThrowsError(
+            #expect(throws: (any Error).self) {
                 try VHDLExpression.boolean(
                     expression: .and(
                         lhs: trueExp,
@@ -661,10 +678,10 @@ final class VerifyTests: XCTestCase {
                     )
                 )
                 .verify(node: failureCount2Node)
-            )
+            }
             return
         }
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try VHDLExpression.boolean(
                 expression: .and(
                     lhs: trueExp,
@@ -672,7 +689,7 @@ final class VerifyTests: XCTestCase {
                 )
             )
             .verify(node: failureCount2Node)
-        )
+        }
     }
 
     // swiftlint:enable function_body_length

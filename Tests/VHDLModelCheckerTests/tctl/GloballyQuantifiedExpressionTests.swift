@@ -54,11 +54,12 @@
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
 import TCTLParser
+import Testing
 @testable import VHDLModelChecker
-import XCTest
 
 /// Test class for `GloballyQuantifiedExpression` extensions.
-final class GloballyQuantifiedExpressionTests: XCTestCase {
+@Suite
+struct GloballyQuantifiedExpressionTests {
 
     /// A test expression.
     let trueExp = LanguageExpression.vhdl(
@@ -83,26 +84,26 @@ final class GloballyQuantifiedExpressionTests: XCTestCase {
     }
 
     /// Test the quantifier is derived correctly.
+    @Test
     func testQuantifier() {
-        XCTAssertEqual(always.quantifier, .always)
-        XCTAssertEqual(eventually.quantifier, .eventually)
+        #expect(always.quantifier == .always)
+        #expect(eventually.quantifier == .eventually)
     }
 
     /// Test the quantifier init constructs the expression correctly.
+    @Test
     func testQuantifierInit() {
-        XCTAssertEqual(
+        #expect(
             GloballyQuantifiedExpression(
                 quantifier: .always,
                 expression: .globally(expression: .language(expression: trueExp))
-            ),
-            always
+            ) == always
         )
-        XCTAssertEqual(
+        #expect(
             GloballyQuantifiedExpression(
                 quantifier: .eventually,
                 expression: .globally(expression: .language(expression: trueExp))
-            ),
-            eventually
+            ) == eventually
         )
     }
 
