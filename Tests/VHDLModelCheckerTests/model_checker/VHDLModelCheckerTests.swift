@@ -33,12 +33,127 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     /// The model checker to use when verifying the specification.
     let modelChecker = VHDLModelChecker()
 
+    /// A specification that is always satisfied.
+    var trueSpecification: RequirementsSpecification {
+        // swiftlint:disable:next force_unwrapping
+        .tctl(specification: Specification(rawValue: "// spec:language VHDL\n\ntrue")!)
+    }
+
+    /// A specification that is never satisfied.
+    var falseSpecification: RequirementsSpecification {
+        // swiftlint:disable:next force_unwrapping
+        .tctl(specification: Specification(rawValue: "// spec:language VHDL\n\nfalse")!)
+    }
+
     /// Initialise the test data before every test.
     override init() {
         // swiftlint:disable:next force_unwrapping
         specification = .tctl(specification: Specification(rawValue: specRaw)!)
         iterator = KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
         super.init()
+    }
+
+    /// Test a satisfied specification passes using the default in-memory store.
+    @Test
+    func verifyPassesByDefault() {
+        #expect(throws: Never.self) {
+            try modelChecker.verify(
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                against: [trueSpecification]
+            )
+        }
+    }
+
+    /// Test satisfied specifications pass when the in-memory store is given explicitly.
+    @Test
+    func verifyPassesInMemory() {
+        #expect(throws: Never.self) {
+            try modelChecker.verify(
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                against: [trueSpecification, trueSpecification],
+                store: .inMemory
+            )
+        }
+    }
+
+    /// Test an unsatisfied specification reports a counter example.
+    @Test
+    func verifyUnsatisfiedReportsCounterExample() {
+        let error = #expect(throws: ModelCheckerError.self) {
+            try modelChecker.verify(
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                against: [specification],
+                store: .inMemory
+            )
+        }
+        guard case .unsatisfied(let branch, _, _)? = error else {
+            Issue.record("Expected an unsatisfied error, got \(String(describing: error)).")
+            return
+        }
+        #expect(!branch.isEmpty)
+    }
+
+    /// Test an empty list of requirements passes.
+    @Test
+    func verifyEmptySpecificationPasses() {
+        #expect(throws: Never.self) {
+            try modelChecker.verify(structure: VHDLModelCheckerTests.kripkeStructure, against: [])
+        }
+    }
+
+    /// Test an unsatisfied specification throws.
+    @Test
+    func verifyUnsatisfiedThrows() {
+        #expect(throws: (any Error).self) {
+            try modelChecker.verify(
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                against: [falseSpecification]
+            )
+        }
+    }
+
+    /// Test an unsatisfied specification throws even when other specifications are satisfied.
+    @Test
+    func verifyAnyUnsatisfiedThrows() {
+        #expect(throws: (any Error).self) {
+            try modelChecker.verify(
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                against: [trueSpecification, falseSpecification, trueSpecification]
+            )
+        }
+    }
+
+    /// Test the SQLite store is not supported.
+    @Test
+    func verifySQLiteNotSupported() {
+        #expect(throws: UnrecoverableError.notSupported) {
+            try modelChecker.verify(
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                against: [trueSpecification],
+                store: .sqlite,
+                path: "test.db"
+            )
+        }
+    }
+
+    /// Test verifying with a custom checker.
+    @Test
+    func verifyWithChecker() {
+        let checker = TCTLModelChecker(store: InMemoryDataStore())
+        #expect(throws: Never.self) {
+            try modelChecker.verify(
+                checker: checker,
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                specification: [trueSpecification]
+            )
+        }
+        #expect(throws: (any Error).self) {
+            try modelChecker.verify(
+                checker: checker,
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                specification: [falseSpecification]
+            )
+        }
     }
 
     // /// Test a basic verification.
