@@ -147,7 +147,7 @@ public struct LLFSMVerify: ParsableCommand {
                 ]
             }
             let specs = try requirements.compactMap {
-                try String(contentsOf: URL(fileURLWithPath: $0, isDirectory: false))
+                try String(contentsOf: URL(fileURLWithPath: $0, isDirectory: false), encoding: .utf8)
             }
             guard specs.count == requirements.count else {
                 throw ModelCheckerError.internalError
