@@ -54,13 +54,14 @@
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
 import Foundation
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
 import VHDLParsing
-import XCTest
 
 /// Test class for ``KripkeStructureIterator``.
-final class KripkeStructureIteratorTests: XCTestCase {
+@Suite
+struct KripkeStructureIteratorTests {
 
     // swiftlint:disable implicitly_unwrapped_optional
 
@@ -82,14 +83,15 @@ final class KripkeStructureIteratorTests: XCTestCase {
     // swiftlint:enable implicitly_unwrapped_optional
 
     /// The model checker to use when verifying the specification.
-    lazy var iterator = KripkeStructureIterator(structure: kripkeStructure)
+    var iterator: KripkeStructureIterator
 
     /// Initialise the test data before every test.
-    override func setUp() {
-        iterator = KripkeStructureIterator(structure: kripkeStructure)
+    init() {
+        self.iterator = KripkeStructureIterator(structure: kripkeStructure)
     }
 
     /// Test the property init.
+    @Test
     func testInit() {
         let newIterator = KripkeStructureIterator(
             nodes: iterator.nodes,
@@ -97,25 +99,26 @@ final class KripkeStructureIteratorTests: XCTestCase {
             initialStates: iterator.initialStates,
             granularities: iterator.granularities
         )
-        XCTAssertEqual(newIterator.nodes, iterator.nodes)
-        XCTAssertEqual(newIterator.edges, iterator.edges)
-        XCTAssertEqual(newIterator.initialStates, iterator.initialStates)
-        XCTAssertEqual(newIterator.granularities, iterator.granularities)
+        #expect(newIterator.nodes == iterator.nodes)
+        #expect(newIterator.edges == iterator.edges)
+        #expect(newIterator.initialStates == iterator.initialStates)
+        #expect(newIterator.granularities == iterator.granularities)
     }
 
     /// Test that the dictionaries are created correctly.
+    @Test
     func testDictionaryCreation() {
         let allNodes = Set(kripkeStructure.nodes)
         let initialStates = kripkeStructure.initialStates
             .compactMap { node in iterator.nodes.first { $0.value == node }?.key }
-        XCTAssertEqual(allNodes.count, iterator.nodes.count)
-        XCTAssertTrue(allNodes.allSatisfy { iterator.nodes.values.contains($0) })
-        XCTAssertTrue(iterator.nodes.keys.allSatisfy { iterator.edges[$0] != nil })
-        XCTAssertTrue(initialStates.allSatisfy { iterator.initialStates.contains($0) })
+        #expect(allNodes.count == iterator.nodes.count)
+        #expect(allNodes.allSatisfy { iterator.nodes.values.contains($0) })
+        #expect(iterator.nodes.keys.allSatisfy { iterator.edges[$0] != nil })
+        #expect(initialStates.allSatisfy { iterator.initialStates.contains($0) })
         let edges: [UUID: [NodeEdge]] = Dictionary(
             uniqueKeysWithValues: kripkeStructure.edges.compactMap { node, edges -> (UUID, [NodeEdge])? in
                 guard let id = iterator.nodes.first(where: { $0.value == node })?.key else {
-                    XCTFail("Failed to store id's")
+                    Issue.record("Failed to store id's")
                     return nil
                 }
                 let nodeEdges = edges.compactMap { edge -> NodeEdge? in
@@ -125,7 +128,7 @@ final class KripkeStructureIteratorTests: XCTestCase {
                         )?
                         .key
                     else {
-                        XCTFail("Failed to get target id")
+                        Issue.record("Failed to get target id")
                         return nil
                     }
                     return NodeEdge(cost: edge.cost, destination: targetID)
@@ -136,7 +139,7 @@ final class KripkeStructureIteratorTests: XCTestCase {
         let expectedEdges = Dictionary(
             uniqueKeysWithValues: iterator.edges.map { ($0.key, $0.value.sorted()) }
         )
-        XCTAssertEqual(expectedEdges, edges)
+        #expect(expectedEdges == edges)
     }
 
 }

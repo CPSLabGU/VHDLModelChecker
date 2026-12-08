@@ -55,10 +55,10 @@
 
 import Foundation
 import TCTLParser
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
 import VHDLParsing
-import XCTest
 
 // swiftlint:disable file_length
 // swiftlint:disable type_body_length
@@ -68,7 +68,8 @@ import XCTest
 // swiftlint:disable force_unwrapping
 // swiftlint:disable function_body_length
 
-final class TCTLModelCheckerConstraintsTests: XCTestCase {
+@Suite
+struct TCTLModelCheckerConstraintsTests {
 
     let a = VariableName(rawValue: "A")!
 
@@ -80,6 +81,7 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
 
     // MARK: Always Global
 
+    @Test
     func testConstraintsAlwaysFutureGlobalPassesSimple() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -131,9 +133,10 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A G x = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConstraintsAlwaysFutureGlobalPassesOverlappingWindow() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -185,9 +188,10 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A G x = true}_{E > 5 uJ, t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConstraintsAlwaysFutureGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -239,9 +243,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A G x = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureGlobalFailsOverlappingWindow() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -293,28 +300,27 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A G x = true}_{E > 15 uJ, t <= 10 us, t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification)) {
-            guard let error = $0 as? ModelCheckerError else {
-                XCTFail("Expected ModelCheckerError")
-                return
-            }
-            guard case .mismatchedConstraints(let constraints) = error else {
-                XCTFail("Expected mismatchedConstraints ModelCheckerError, got \(error)")
-                return
-            }
-            XCTAssertEqual(
-                constraints,
-                [
-                    // ConstrainedStatement.greaterThan(constraint: Constraint.energy(amount: 15, unit: .uJ)),
-                    // ConstrainedStatement.lessThanOrEqual(constraint: Constraint.time(amount: 10, unit: .us)),
-                    // ConstrainedStatement.lessThan(constraint: Constraint.time(amount: 2, unit: .us))
-                ]
-            )
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
         }
+        guard let error = rawError as? ModelCheckerError else {
+            Issue.record("Expected ModelCheckerError")
+            return
+        }
+        guard case .mismatchedConstraints(let constraints) = error else {
+            Issue.record("Expected mismatchedConstraints ModelCheckerError, got \(error)")
+            return
+        }
+        #expect(constraints.isEmpty)  // == [
+        // ConstrainedStatement.greaterThan(constraint: Constraint.energy(amount: 15, unit: .uJ)),
+        // ConstrainedStatement.lessThanOrEqual(constraint: Constraint.time(amount: 10, unit: .us)),
+        // ConstrainedStatement.lessThan(constraint: Constraint.time(amount: 2, unit: .us))
+        // ]
     }
 
     // MARK: Always Finally
 
+    @Test
     func testConstraintsAlwaysFutureFinallyPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -366,9 +372,10 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A F x = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConstraintsAlwaysFutureFinallyFailsBadBranch() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -420,9 +427,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A F x = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureFinallyPassesOverlappingWindow() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -474,9 +484,10 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A F x = true}_{E > 5 uJ, t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConstraintsAlwaysFutureFinallyFailsBadBranchOverlappingWindow() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -528,9 +539,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A F x = true}_{E > 5 uJ, t <= 1 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureFinallyFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -582,9 +596,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A F x = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureFinallyFailsOverlappingWindow() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -636,28 +653,28 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A F x = true}_{t < 10 us, E > 15 uJ, t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification)) {
-            guard let error = $0 as? ModelCheckerError else {
-                XCTFail("Expected ModelCheckerError")
-                return
-            }
-            guard case .mismatchedConstraints(let constraints) = error else {
-                XCTFail("Expected mismatchedConstraints ModelCheckerError, got \(error)")
-                return
-            }
-            XCTAssertEqual(
-                constraints,
-                [
-                    // ConstrainedStatement.lessThan(constraint: Constraint.time(amount: 10, unit: .us)),
-                    // ConstrainedStatement.greaterThan(constraint: Constraint.energy(amount: 15, unit: .uJ)),
-                    // ConstrainedStatement.lessThan(constraint: Constraint.time(amount: 2, unit: .us))
-                ]
-            )
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
         }
+        guard let error = rawError as? ModelCheckerError else {
+            Issue.record("Expected ModelCheckerError")
+            return
+        }
+        guard case .mismatchedConstraints(let constraints) = error else {
+            Issue.record("Expected mismatchedConstraints ModelCheckerError, got \(error)")
+            return
+        }
+        #expect(constraints.isEmpty)  // ==
+        // [
+        // ConstrainedStatement.lessThan(constraint: Constraint.time(amount: 10, unit: .us)),
+        // ConstrainedStatement.greaterThan(constraint: Constraint.energy(amount: 15, unit: .uJ)),
+        // ConstrainedStatement.lessThan(constraint: Constraint.time(amount: 2, unit: .us))
+        // ]
     }
 
     // MARK: Always Next
 
+    @Test
     func testConstraintsAlwaysFutureNextPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -709,9 +726,10 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A X x = true}_{t >= 0 us, t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConstraintsAlwaysFutureNextFailsWithBadBranch() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -765,9 +783,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A X x = true}_{t >= 0 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureNextPassesOverlappingWindow() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -819,9 +840,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A X x = true}_{t <= 2 us, E > 5 uJ, E <= 20 uJ}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureNextFailsUnsatisfiedOverlappingWindow() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -873,9 +897,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A X x = true}_{t <= 2 us, E > 5 uJ, E <= 20 uJ}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureNextFailsBadBranchOverlappingWindow() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -927,9 +954,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A X x = true}_{t <= 2 us, E > 5 uJ, E < 20 uJ}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureNextFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -981,9 +1011,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A X x = true}_{t < 1500 ns}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureNextFailsOverlappingWindow() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1035,27 +1068,27 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A X x = true}_{t <= 2 us, E > 20 uJ}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification)) {
-            guard let error = $0 as? ModelCheckerError else {
-                XCTFail("Expected ModelCheckerError")
-                return
-            }
-            guard case .mismatchedConstraints(let constraints) = error else {
-                XCTFail("Expected mismatchedConstraints ModelCheckerError, got \(error)")
-                return
-            }
-            XCTAssertEqual(
-                constraints,
-                [
-                    // ConstrainedStatement.lessThanOrEqual(constraint: Constraint.time(amount: 2, unit: .us)),
-                    // ConstrainedStatement.greaterThan(constraint: Constraint.energy(amount: 20, unit: .uJ))
-                ]
-            )
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
         }
+        guard let error = rawError as? ModelCheckerError else {
+            Issue.record("Expected ModelCheckerError")
+            return
+        }
+        guard case .mismatchedConstraints(let constraints) = error else {
+            Issue.record("Expected mismatchedConstraints ModelCheckerError, got \(error)")
+            return
+        }
+        #expect(constraints.isEmpty)  // ==
+        // [
+        // ConstrainedStatement.lessThanOrEqual(constraint: Constraint.time(amount: 2, unit: .us)),
+        // ConstrainedStatement.greaterThan(constraint: Constraint.energy(amount: 20, unit: .uJ))
+        // ]
     }
 
     // MARK: Always Until
 
+    @Test
     func testConstraintsAlwaysFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1106,9 +1139,10 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A x = true U y = true}_{t <= 3 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConstraintsAlwaysFutureUntilFailsUnsatisfied() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1159,9 +1193,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A x = true U y = true}_{t <= 3 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureUntilFailsBadBranch() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1213,9 +1250,12 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A x = true U y = true}_{t < 1500 ns}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConstraintsAlwaysFutureUntilFailsBadSubBranch() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1267,21 +1307,23 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A x = true U y = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification)) {
-            guard let error = $0 as? ModelCheckerError else {
-                XCTFail("Expected ModelCheckerError")
-                return
-            }
-            guard case .unsatisfied(let branch, let expression, let base) = error else {
-                XCTFail("Expected unsatisfied ModelCheckerError, got \(error)")
-                return
-            }
-            XCTAssertEqual(branch, [aNode])
-            XCTAssertEqual(expression, Expression(rawValue: "y = true"))
-            XCTAssertEqual(base, Expression(rawValue: "A x = true U y = true"))
+        let rawError = #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
         }
+        guard let error = rawError as? ModelCheckerError else {
+            Issue.record("Expected ModelCheckerError")
+            return
+        }
+        guard case .unsatisfied(let branch, let expression, let base) = error else {
+            Issue.record("Expected unsatisfied ModelCheckerError, got \(error)")
+            return
+        }
+        #expect(branch == [aNode])
+        #expect(expression == Expression(rawValue: "y = true"))
+        #expect(base == Expression(rawValue: "A x = true U y = true"))
     }
 
+    @Test
     func testConstraintsLowerAlwaysFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1333,9 +1375,10 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A x = true U y = true}_{t >= 3 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConstraintsAlwaysFutureUntilFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1387,11 +1430,14 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A x = true U y = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Always Weak
 
+    @Test
     func testConstraintsAlwaysFutureWeakPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1445,9 +1491,10 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A x = true W y = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConstraintsAlwaysFutureWeakFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1499,11 +1546,14 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {A x = true W y = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Eventually Next
 
+    @Test
     func testConstraintsEventuallyFutureNextPassesWithBadBranch() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1557,7 +1607,7 @@ final class TCTLModelCheckerConstraintsTests: XCTestCase {
             {E X x = true}_{t >= 0 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
 }

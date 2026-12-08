@@ -54,12 +54,13 @@
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
 import Foundation
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
-import XCTest
 
 /// Test class for ``NodeEdge``.
-final class NodeEdgeTests: XCTestCase {
+@Suite
+struct NodeEdgeTests {
 
     /// Test data.
     let cost = Cost(
@@ -71,10 +72,11 @@ final class NodeEdgeTests: XCTestCase {
     let id = UUID()
 
     /// Test the init sets the stored properties correctly.
+    @Test
     func testInit() {
         let nodeEdge = NodeEdge(cost: cost, destination: id)
-        XCTAssertEqual(nodeEdge.cost, cost)
-        XCTAssertEqual(nodeEdge.destination, id)
+        #expect(nodeEdge.cost == cost)
+        #expect(nodeEdge.destination == id)
     }
 
 }

@@ -1,11 +1,12 @@
 import Foundation
 import TCTLParser
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
 import VHDLParsing
-import XCTest
 
 /// Test class for ``VHDLModelChecker``.
+@Suite
 final class VHDLModelCheckerTests: KripkeStructureTestable {
 
     // swiftlint:disable line_length
@@ -22,25 +23,22 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     // swiftlint:disable implicitly_unwrapped_optional
 
     /// The specification to test against.
-    lazy var specification: RequirementsSpecification = .tctl(
-        // swiftlint:disable:next force_unwrapping
-        specification: Specification(rawValue: specRaw)!
-    )
+    var specification: RequirementsSpecification
 
     // swiftlint:enable implicitly_unwrapped_optional
 
     /// The iteratore to use when verifying the specification.
-    lazy var iterator = KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
+    var iterator: KripkeStructureIterator
 
     /// The model checker to use when verifying the specification.
     let modelChecker = VHDLModelChecker()
 
     /// Initialise the test data before every test.
-    override func setUp() {
-        super.setUp()
+    override init() {
         // swiftlint:disable:next force_unwrapping
         specification = .tctl(specification: Specification(rawValue: specRaw)!)
         iterator = KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
+        super.init()
     }
 
     // /// Test a basic verification.

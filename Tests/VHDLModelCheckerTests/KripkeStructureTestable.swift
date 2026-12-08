@@ -53,13 +53,13 @@
 // or write to the Free Software Foundation, Inc., 51 Franklin Street,
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
+import Foundation
 import TCTLParser
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
-import XCTest
 
 /// A test class that tests the kripke structure.
-class KripkeStructureTestable: XCTestCase {
+class KripkeStructureTestable {
 
     /// The kripke structure to test.
     static let kripkeStructure = {
@@ -139,14 +139,12 @@ class KripkeStructureTestable: XCTestCase {
     )
 
     /// A node with a failure count of 2.
-    lazy var failureCount2Node: Node! = Self.kripkeStructure.nodes.lazy.first { (node: Node) -> Bool in
-        node.properties[.failureCount] == .integer(value: 2)
-    }
+    var failureCount2Node: Node!
 
     // swiftlint:enable implicitly_unwrapped_optional
 
     /// Initialise the failure count node before every test.
-    override func setUp() {
+    init() {
         failureCount2Node = Self.kripkeStructure.nodes.lazy.first { (node: Node) -> Bool in
             node.properties[.failureCount] == .integer(value: 2)
         }

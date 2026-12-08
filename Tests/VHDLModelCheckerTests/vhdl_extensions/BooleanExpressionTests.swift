@@ -53,12 +53,13 @@
 // or write to the Free Software Foundation, Inc., 51 Franklin Street,
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
 import VHDLParsing
-import XCTest
 
 /// Test class for ``BooleanExpression``.
+@Suite
 final class BooleanExpressionTests: KripkeStructureTestable {
 
     /// A true expression.
@@ -68,117 +69,124 @@ final class BooleanExpressionTests: KripkeStructureTestable {
     let falseExp = VHDLParsing.Expression.conditional(condition: .literal(value: false))
 
     /// Test `and` operation.
+    @Test
     func testAnd() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try BooleanExpression.and(lhs: trueExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.and(lhs: trueExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.and(lhs: falseExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.and(lhs: falseExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test `or` operation.
+    @Test
     func testOr() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try BooleanExpression.or(lhs: trueExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.or(lhs: trueExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.or(lhs: falseExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.or(lhs: falseExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.or(lhs: .literal(value: .boolean(value: true)), rhs: trueExp)
                 .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test `not` operation.
+    @Test
     func testNot() {
-        XCTAssertThrowsError(
+        #expect(throws: (any Error).self) {
             try BooleanExpression.not(value: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.not(value: falseExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.not(value: .literal(value: .boolean(value: false)))
                 .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test `nand` operation.
+    @Test
     func testNand() {
-        XCTAssertThrowsError(
+        #expect(throws: (any Error).self) {
             try BooleanExpression.nand(lhs: trueExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.nand(lhs: trueExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.nand(lhs: falseExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.nand(lhs: falseExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test `nor` operation.
+    @Test
     func testNor() {
-        XCTAssertThrowsError(
+        #expect(throws: (any Error).self) {
             try BooleanExpression.nor(lhs: trueExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.nor(lhs: trueExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.nor(lhs: falseExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.nor(lhs: falseExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test `xor` operation.
+    @Test
     func testXor() {
-        XCTAssertThrowsError(
+        #expect(throws: (any Error).self) {
             try BooleanExpression.xor(lhs: trueExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.xor(lhs: trueExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.xor(lhs: falseExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.xor(lhs: falseExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test `xnor` operation.
+    @Test
     func testXnor() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try BooleanExpression.xnor(lhs: trueExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.xnor(lhs: trueExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try BooleanExpression.xnor(lhs: falseExp, rhs: trueExp).verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try BooleanExpression.xnor(lhs: falseExp, rhs: falseExp).verify(node: failureCount2Node)
-        )
+        }
     }
 
 }

@@ -55,10 +55,10 @@
 
 import Foundation
 import TCTLParser
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
 import VHDLParsing
-import XCTest
 
 // swiftlint:disable file_length
 // swiftlint:disable type_body_length
@@ -68,7 +68,8 @@ import XCTest
 // swiftlint:disable force_unwrapping
 // swiftlint:disable function_body_length
 
-final class TCTLModelCheckerGlobalTests: XCTestCase {
+@Suite
+struct TCTLModelCheckerGlobalTests {
 
     let a = VariableName(rawValue: "A")!
 
@@ -80,6 +81,7 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
 
     // MARK: Always Global.
 
+    @Test
     func testAlwaysFutureGlobalPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -120,9 +122,10 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testAlwaysFutureGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -163,11 +166,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Always Finally.
 
+    @Test
     func testAlwaysFutureFinallyPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -208,9 +214,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testAlwaysFinallyPassesWithoutNegation() throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -267,9 +276,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A F x = false
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testAlwaysFinallyPassesWithNegation() throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -326,9 +338,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A F x = false
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testAlwaysFutureFinallyFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -369,11 +384,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Always Next.
 
+    @Test
     func testAlwaysFutureNextPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -414,9 +432,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testAlwaysNextGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -457,9 +478,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testAlwaysFutureNextNextPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -508,9 +532,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A X A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testAlwaysNextNextGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -559,11 +586,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A X A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Always Until.
 
+    @Test
     func testAlwaysFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -604,9 +634,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testAlwaysFutureUntilFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -647,11 +680,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Always Weak.
 
+    @Test
     func testAlwaysFutureWeakPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -692,9 +728,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testAlwaysFutureWeakFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -735,11 +774,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             A x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Eventually Global.
 
+    @Test
     func testEventuallyFutureGlobalPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -796,9 +838,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testEventuallyFutureGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -847,11 +892,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Eventually Finally.
 
+    @Test
     func testEventuallyFutureFinallyPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -908,9 +956,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testEventuallyFutureFinallyFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -959,11 +1010,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Eventually Next.
 
+    @Test
     func testEventuallyFutureNextPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -1020,9 +1074,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testEventuallyFutureNextFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -1079,11 +1136,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Eventually Weak.
 
+    @Test
     func testEventuallyFutureWeakPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -1140,9 +1200,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testEventuallyFutureWeakFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1183,11 +1246,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Eventually Until.
 
+    @Test
     func testEventuallyFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -1244,9 +1310,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testEventuallyFutureUntilFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1287,11 +1356,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             E x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Negation.
 
+    @Test
     func testNegationOnAlwaysFutureGlobalPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1332,9 +1404,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnAlwaysFutureGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1375,9 +1450,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnAlwaysFutureFinallyPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1418,9 +1496,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnAlwaysFutureFinallyFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1461,9 +1542,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnAlwaysFutureNextPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1504,9 +1588,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnAlwaysNextGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1547,9 +1634,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnAlwaysFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1590,9 +1680,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnAlwaysFutureUntilFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1633,9 +1726,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnAlwaysFutureWeakPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1676,9 +1772,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnAlwaysFutureWeakFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1719,9 +1818,11 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! A x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
-
+    @Test
     func testNegationOnEventuallyFutureGlobalPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -1778,9 +1879,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnEventuallyFutureGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1829,9 +1933,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnEventuallyFutureFinallyPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -1888,9 +1995,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnEventuallyFutureFinallyFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -1931,9 +2041,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnEventuallyFutureNextPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -1990,9 +2103,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnEventuallyFutureNextFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -2049,9 +2165,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnEventuallyFutureWeakPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -2108,9 +2227,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnEventuallyFutureWeakFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2151,9 +2273,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnEventuallyFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -2194,9 +2319,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testNegationOnEventuallyFutureUntilFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2237,11 +2365,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             ! E x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Disjunction.
 
+    @Test
     func testDisjunctionOnAlwaysFutureGlobalPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2286,9 +2417,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A G x = true) V (A G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnAlwaysFutureGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2329,9 +2463,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A G x = false) V (A G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnAlwaysFutureFinallyPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2376,9 +2513,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A F x = false) V (A F x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnAlwaysFutureFinallyFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2419,9 +2559,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A F x = false) V (A F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnAlwaysFutureNextPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2466,9 +2609,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A X x = true) V (A X x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnAlwaysNextGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2509,9 +2655,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A X x = false) V (A X x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnAlwaysFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2556,9 +2705,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A x = true U y = true) V (A x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnAlwaysFutureUntilFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2599,9 +2751,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A x = false U y = true) V (A x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnAlwaysFutureWeakPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2646,9 +2801,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A x = true W y = true) V (A x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnAlwaysFutureWeakFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2689,11 +2847,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A x = false W y = true) V (A x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Disjunction - Eventually.
 
+    @Test
     func testDisjunctionOnEventuallyFutureGlobalPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -2754,9 +2915,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E G x = true) V (E G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnEventuallyFutureGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -2805,9 +2969,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E G x = false) V (E G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnEventuallyFutureFinallyPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -2868,9 +3035,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E F x = true) V (E F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnEventuallyFutureFinallyFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -2927,9 +3097,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E F x = false) V (E F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnEventuallyFutureWeakPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -2990,9 +3163,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E x = true W y = true) V (E x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnEventuallyFutureWeakFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3033,9 +3209,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E x = false W y = true) V (E x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnEventuallyFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -3080,9 +3259,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E x = true U y = true) V (E x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testDisjunctionOnEventuallyFutureUntilFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3123,11 +3305,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E x = false U y = true) V (E x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Conjunction.
 
+    @Test
     func testConjunctionOnAlwaysFutureGlobalPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3168,9 +3353,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A G x = true) ^ (A G x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnAlwaysFutureGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3215,9 +3403,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A G x = false) ^ (A G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnAlwaysFutureFinallyPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3258,9 +3449,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A F x = true) ^ (A F x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnAlwaysFutureFinallyFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3305,9 +3499,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A F x = false) ^ (A F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnAlwaysFutureNextPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3348,9 +3545,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A X x = true) ^ (A X x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnAlwaysNextGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3395,9 +3595,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A X x = false) ^ (A X x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnAlwaysFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3438,9 +3641,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A x = true U y = true) ^ (A x = true U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnAlwaysFutureUntilFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3485,9 +3691,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A x = false U y = true) V (A x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnAlwaysFutureWeakPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3528,9 +3737,10 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A x = true W y = true) ^ (A x = true W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConjunctionOnAlwaysFutureWeakFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3575,11 +3785,14 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (A x = false W y = true) ^ (A x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Conjunction - Eventually.
 
+    @Test
     func testConjunctionOnEventuallyFutureGlobalPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -3636,9 +3849,10 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E G x = true) ^ (E G x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConjunctionOnEventuallyFutureGlobalFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3691,9 +3905,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E G x = false) ^ (E G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnEventuallyFutureFinallyPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -3750,9 +3967,10 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E F x = true) ^ (E F x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConjunctionOnEventuallyFutureFinallyFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -3813,9 +4031,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E F x = false) ^ (E F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnEventuallyFutureWeakPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -3872,9 +4093,10 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E x = true W y = true) ^ (E x = true W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConjunctionOnEventuallyFutureWeakFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -3919,9 +4141,12 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E x = false W y = true) ^ (E x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
+    @Test
     func testConjunctionOnEventuallyFutureUntilPasses() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
@@ -3962,9 +4187,10 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E x = true U y = true) ^ (E x = true U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertNoThrow(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
     }
 
+    @Test
     func testConjunctionOnEventuallyFutureUntilFails() {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
@@ -4009,7 +4235,9 @@ final class TCTLModelCheckerGlobalTests: XCTestCase {
             (E x = false U y = true) ^ (E x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        XCTAssertThrowsError(try checker.check(structure: iterator, specification: specification))
+        #expect(throws: (any Error).self) {
+            try checker.check(structure: iterator, specification: specification)
+        }
     }
 
 }

@@ -53,12 +53,13 @@
 // or write to the Free Software Foundation, Inc., 51 Franklin Street,
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
+import Testing
 import VHDLKripkeStructures
 @testable import VHDLModelChecker
 import VHDLParsing
-import XCTest
 
 /// Test class for ``ComparisonOperation`` Extensions.
+@Suite
 final class ComparisonOperationTests: KripkeStructureTestable {
 
     /// The `failureCount` variable.
@@ -102,27 +103,28 @@ final class ComparisonOperationTests: KripkeStructureTestable {
     let zero = VHDLParsing.Expression.literal(value: .integer(value: 0))
 
     /// Test the `equality` operation.
+    @Test
     func testEquality() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try ComparisonOperation.equality(lhs: failureCount, rhs: two).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.equality(lhs: two, rhs: failureCount).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.equality(lhs: two, rhs: two).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.equality(lhs: failureCount, rhs: failureCount)
                 .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.equality(lhs: failureCount, rhs: zero).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.equality(lhs: zero, rhs: failureCount).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.equality(
                 lhs: .reference(
                     variable: .variable(
@@ -135,12 +137,13 @@ final class ComparisonOperationTests: KripkeStructureTestable {
                 rhs: two
             )
             .verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the `equality` operation.
+    @Test
     func testEqualityReservedWords() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try ComparisonOperation.equality(
                 lhs: currentState,
                 rhs: Expression.reference(
@@ -152,15 +155,15 @@ final class ComparisonOperationTests: KripkeStructureTestable {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try ComparisonOperation.equality(
                 lhs: executeOnEntry,
                 rhs: Expression.literal(value: .boolean(value: failureCount2Node.executeOnEntry))
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertNoThrow(
+        }
+        #expect(throws: Never.self) {
             try ComparisonOperation.equality(
                 lhs: nextState,
                 rhs: Expression.reference(
@@ -172,40 +175,42 @@ final class ComparisonOperationTests: KripkeStructureTestable {
                 )
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.equality(lhs: nextState, rhs: two).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.equality(
                 lhs: executeOnEntry,
                 rhs: Expression.literal(value: .boolean(value: !failureCount2Node.executeOnEntry))
             )
             .verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.equality(lhs: currentState, rhs: two).verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test the `notEquals` operation.
+    @Test
     func testNotEquals() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try ComparisonOperation.notEquals(lhs: failureCount, rhs: zero).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.notEquals(lhs: failureCount, rhs: two).verify(node: failureCount2Node)
-        )
+        }
     }
 
     /// Test `greaterThan` operation.
+    @Test
     func testGreaterThan() {
-        XCTAssertNoThrow(
+        #expect(throws: Never.self) {
             try ComparisonOperation.greaterThan(lhs: failureCount, rhs: zero).verify(node: failureCount2Node)
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try ComparisonOperation.greaterThan(lhs: failureCount, rhs: two).verify(node: failureCount2Node)
-        )
+        }
     }
 
 }
