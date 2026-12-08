@@ -93,6 +93,9 @@ actor InMemoryDataStore: JobStorable {
     /// The sessions in the store.
     private var sessions: [UUID: SessionData] = [:]
 
+    /// The session that started each nested session, and the job to run when the nested session completes.
+    private var parents: [UUID: (session: UUID, continuation: UUID?)] = [:]
+
     // var sessionReferences: [UUID: UInt] = [:]
 
     /// The next pending job.
@@ -186,6 +189,34 @@ actor InMemoryDataStore: JobStorable {
             throw ModelCheckerError.internalError
         }
         session.error = error
+        guard error != nil else {
+            return
+        }
+        var current = id
+        while let parent = self.parents[current] {
+            self.sessions[parent.session]?.error = error
+            current = parent.session
+        }
+    }
+
+    /// Record the parent of a session.
+    func link(session: UUID, toParent parent: UUID, continuation: UUID?) throws {
+        self.parents[session] = (session: parent, continuation: continuation)
+    }
+
+    /// The parent of a session.
+    func parent(of session: UUID) throws -> (session: UUID, continuation: UUID?)? {
+        self.parents[session]
+    }
+
+    /// Keep a session open.
+    func hold(session: UUID) throws {
+        self.incrementSession(id: session)
+    }
+
+    /// Release a hold on a session.
+    func release(session: UUID) throws {
+        try self.decrementSession(id: session)
     }
 
     /// Check if a job is in a cycle.
@@ -237,6 +268,7 @@ actor InMemoryDataStore: JobStorable {
         self.jobs.removeAll(keepingCapacity: true)
         self.pendingJobs.removeAll(keepingCapacity: true)
         self.cycles.removeAll(keepingCapacity: true)
+        self.parents.removeAll(keepingCapacity: true)
     }
 
     /// Increment the session count.

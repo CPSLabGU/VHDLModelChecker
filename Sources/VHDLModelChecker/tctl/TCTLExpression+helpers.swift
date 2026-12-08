@@ -83,6 +83,8 @@ extension Expression {
     /// Get the history expression.
     var historyExpression: Expression? {
         switch self {
+        case .precedence(let expression):
+            return expression.historyExpression
         case .quantified(let expression):
             return expression.historyExpression
         case .constrained(let expression):

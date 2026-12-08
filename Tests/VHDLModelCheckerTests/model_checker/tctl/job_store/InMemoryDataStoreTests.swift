@@ -338,6 +338,60 @@ struct InMemoryDataStoreTests {
         #expect(try await store.error(session: session) == .internalError)
     }
 
+    /// Test failing a nested session fails the sessions that started it, but not unrelated sessions.
+    @Test
+    func failingNestedSessionFailsItsParents() async throws {
+        let outer = UUID()
+        let middle = UUID()
+        let inner = UUID()
+        let other = UUID()
+        for session in [outer, middle, inner, other] {
+            _ = try await store.addJob(data: makeData(session: session))
+        }
+        try await store.link(session: middle, toParent: outer, continuation: nil)
+        try await store.link(session: inner, toParent: middle, continuation: nil)
+        try await store.failSession(id: inner, error: .internalError)
+        #expect(try await store.error(session: inner) == .internalError)
+        #expect(try await store.error(session: middle) == .internalError)
+        #expect(try await store.error(session: outer) == .internalError)
+        #expect(try await store.error(session: other) == nil)
+        try await store.failSession(id: inner, error: nil)
+        #expect(try await store.error(session: inner) == nil)
+        #expect(try await store.error(session: middle) == .internalError)
+    }
+
+    /// Test a nested session reports its parent and the job to continue with.
+    @Test
+    func parentOfNestedSession() async throws {
+        let child = UUID()
+        let parent = UUID()
+        let continuation = UUID()
+        #expect(try await store.parent(of: child) == nil)
+        try await store.link(session: child, toParent: parent, continuation: continuation)
+        let found = try #require(try await store.parent(of: child))
+        #expect(found.session == parent)
+        #expect(found.continuation == continuation)
+        try await store.reset()
+        #expect(try await store.parent(of: child) == nil)
+    }
+
+    /// Test a held session is not complete until the hold is released.
+    @Test
+    func holdKeepsSessionIncomplete() async throws {
+        let session = UUID()
+        _ = try await store.addJob(data: makeData(session: session))
+        let job = try #require(try await store.claimBatch(limit: 1).first)
+        try await store.complete(job: job)
+        #expect(try await store.isComplete(session: session))
+        try await store.hold(session: session)
+        #expect(try await store.isComplete(session: session) == false)
+        try await store.release(session: session)
+        #expect(try await store.isComplete(session: session))
+        await #expect(throws: ModelCheckerError.internalError) {
+            try await store.release(session: session)
+        }
+    }
+
     /// Test jobs cannot be fetched after a reset.
     @Test
     func resetRemovesJobs() async throws {

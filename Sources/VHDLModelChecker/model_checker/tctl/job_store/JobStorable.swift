@@ -116,6 +116,29 @@ protocol JobStorable: Actor {
     ///   - error: The error associated with the failed session.
     func failSession(id: UUID, error: ModelCheckerError?) throws
 
+    /// Record that a session was started from a job belonging to another session.
+    ///
+    /// A nested session shares its failure continuation with the session that started it, so failing the
+    /// nested session also fails its parent (and the parent's ancestors) with ``failSession(id:error:)``.
+    /// The parent is held open until the nested session completes.
+    /// - Parameters:
+    ///   - session: The id of the new session.
+    ///   - parent: The id of the session that started it.
+    ///   - continuation: The job to run in the parent when the nested session completes, if any.
+    func link(session: UUID, toParent parent: UUID, continuation: UUID?) throws
+
+    /// The session that started a nested session.
+    /// - Parameter session: The nested session.
+    /// - Returns: The parent session and the job to run in it when `session` completes, or `nil` if the
+    ///   session is not nested.
+    func parent(of session: UUID) throws -> (session: UUID, continuation: UUID?)?
+
+    /// Keep a session incomplete until ``release(session:)`` is called.
+    func hold(session: UUID) throws
+
+    /// Release a hold taken with ``hold(session:)``.
+    func release(session: UUID) throws
+
     /// Wether this job has been seen before.
     ///
     /// - Parameter cycle: The data used to identify the cycle.

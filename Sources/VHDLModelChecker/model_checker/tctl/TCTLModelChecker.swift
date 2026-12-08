@@ -425,16 +425,19 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 try await self.store.addJob(data: newJob)
             }
         case .cycle:
-            guard
-                let session = job.session,
-                try await self.store.isComplete(session: session),
-                try await self.store.error(session: session) == nil,
-                let revisit = job.sessionRevisit
-            else {
+            guard let session = job.session, let revisit = job.sessionRevisit else {
                 return
             }
-            try await self.store.addJob(job: try await self.store.job(withId: revisit))
+            try await sessionCompleted(session: session, revisit: revisit)
         case .newSession(let data):
+            if let parent = job.session, let session = data.session {
+                try await self.store.link(
+                    session: session,
+                    toParent: parent,
+                    continuation: job.successRevisit
+                )
+                try await self.store.hold(session: parent)
+            }
             try await self.store.addJob(data: data)
         case .evaluate(_, let successors, let invalidSuccessors):
             guard let evaluation else {
@@ -570,10 +573,35 @@ final class TCTLModelChecker<T> where T: JobStorable {
             guard let session = job.session else {
                 throw ModelCheckerError.internalError
             }
-            if try await self.store.isComplete(session: session) {
-                let revisit = try await self.store.job(withId: revisit)
-                try await self.store.addJob(job: revisit)
-            }
+            try await sessionCompleted(session: session, revisit: revisit)
+        }
+    }
+
+    /// Continue after a session may have completed.
+    ///
+    /// A session that has no jobs left and has not failed has succeeded. A nested session finishing counts
+    /// as the job that started it finishing, which may complete the parent session in turn. Only a session
+    /// that is not nested runs its revisit.
+    /// - Parameters:
+    ///   - session: The session that may have completed.
+    ///   - revisit: The job to run when the outermost session completes.
+    private func sessionCompleted(session: UUID, revisit: UUID) async throws {
+        guard
+            try await self.store.isComplete(session: session),
+            try await self.store.error(session: session) == nil
+        else {
+            return
+        }
+        guard let parent = try await self.store.parent(of: session) else {
+            try await self.store.addJob(job: try await self.store.job(withId: revisit))
+            return
+        }
+        if let continuation = parent.continuation {
+            try await self.store.addJob(job: try await self.store.job(withId: continuation))
+            try await self.store.release(session: parent.session)
+        } else {
+            try await self.store.release(session: parent.session)
+            try await sessionCompleted(session: parent.session, revisit: revisit)
         }
     }
 
