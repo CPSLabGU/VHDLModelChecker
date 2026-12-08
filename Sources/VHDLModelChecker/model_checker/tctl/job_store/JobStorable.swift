@@ -58,11 +58,11 @@ import TCTLParser
 
 /// A protocol that represents a store of data associated with a particular
 /// `TCTLModelChecker`.
-protocol JobStorable {
+protocol JobStorable: Actor {
 
     /// Fetches (and removes from the queue of pending jobs) the id of the
     /// next pending job to handle within the model checker.
-    var next: UUID? { mutating get throws }
+    var next: UUID? { get throws }
 
     /// Store the id of the given job within the queue of pending jobs.
     ///
@@ -74,14 +74,14 @@ protocol JobStorable {
     /// - Returns: The unique identifier associated with the job that is now
     /// stored on the queue of pending jobs.
     @discardableResult
-    mutating func addJob(data: JobData) throws -> UUID
+    func addJob(data: JobData) throws -> UUID
 
     /// Stores a job into the queue of pending jobs.
     ///
     /// This method assumes that the job already exists within the store but is not currently on the queue
     /// of pending jobs.
     /// - Parameter job: The job to place on the queue of pending jobs.
-    mutating func addJob(job: Job) throws
+    func addJob(job: Job) throws
 
     /// Retrieve the error associated with the given session.
     ///
@@ -95,7 +95,7 @@ protocol JobStorable {
     /// - Parameters:
     ///   - id: The id of the session.
     ///   - error: The error associated with the failed session.
-    mutating func failSession(id: UUID, error: ModelCheckerError?) throws
+    func failSession(id: UUID, error: ModelCheckerError?) throws
 
     /// Wether this job has been seen before.
     ///
@@ -103,7 +103,7 @@ protocol JobStorable {
     ///
     /// - Returns: A value of `true` when a cycle has been detected, otherwise
     /// `false`.
-    mutating func inCycle(_ job: Job) throws -> Bool
+    func inCycle(_ job: Job) throws -> Bool
 
     /// Whether the given session is complete.
     /// - Parameter session: The unique identifier of the session we are checking.
@@ -116,7 +116,7 @@ protocol JobStorable {
     /// - Parameter data: The data associated with the job we are fetching.
     ///
     /// - Returns: The job associated with `data`.
-    mutating func job(forData data: JobData) throws -> Job
+    func job(forData data: JobData) throws -> Job
 
     /// Fetch the job associated with the given id.
     ///
@@ -129,6 +129,6 @@ protocol JobStorable {
     func job(withId id: UUID) throws -> Job
 
     /// Set `self` to its initial configuration.
-    mutating func reset() throws
+    func reset() throws
 
 }

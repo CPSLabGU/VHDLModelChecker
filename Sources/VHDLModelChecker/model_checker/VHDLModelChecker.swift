@@ -75,10 +75,10 @@ public struct VHDLModelChecker {
         against specification: [RequirementsSpecification],
         store: VerificationStore = .inMemory,
         path: String? = nil
-    ) throws {
+    ) async throws {
         switch store {
         case .inMemory:
-            try self.verify(
+            try await self.verify(
                 checker: TCTLModelChecker(store: InMemoryDataStore()),
                 structure: structure,
                 specification: specification
@@ -105,14 +105,14 @@ public struct VHDLModelChecker {
         checker: TCTLModelChecker<T>,
         structure: KripkeStructure,
         specification: [RequirementsSpecification]
-    ) throws {
+    ) async throws {
         let iterator = KripkeStructureIterator(structure: structure)
         let clock = ContinuousClock()
-        let elapsedTime = try clock.measure {
-            try specification.forEach {
-                switch $0 {
+        let elapsedTime = try await clock.measure {
+            for requirement in specification {
+                switch requirement {
                 case .tctl(let specification):
-                    try checker.check(structure: iterator, specification: specification)
+                    try await checker.check(structure: iterator, specification: specification)
                 }
             }
         }

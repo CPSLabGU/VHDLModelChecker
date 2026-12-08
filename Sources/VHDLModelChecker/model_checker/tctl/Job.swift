@@ -60,7 +60,7 @@ import VHDLKripkeStructures
 // swiftlint:disable type_name
 
 /// A `TCTL` job to process in a model checker.
-final class Job: Equatable, Hashable, Identifiable {
+final class Job: Equatable, Hashable, Identifiable, Sendable {
 
     // swiftlint:enable type_name
 

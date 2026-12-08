@@ -58,37 +58,37 @@ import TCTLParser
 import VHDLKripkeStructures
 
 /// The data contained within a job.
-final class JobData: Equatable, Hashable {
+final class JobData: Equatable, Hashable, Sendable {
 
     /// The node ID.
-    var nodeId: UUID
+    let nodeId: UUID
 
     /// The expression.
-    var expression: TCTLParser.Expression
+    let expression: TCTLParser.Expression
 
     /// The history of the job.
-    var history: Set<UUID>
+    let history: Set<UUID>
 
     /// The current branch.
-    var currentBranch: [UUID]
+    let currentBranch: [UUID]
 
     /// The history expression.
-    var historyExpression: TCTLParser.Expression?
+    let historyExpression: TCTLParser.Expression?
 
     /// The job to revisit on success.
-    var successRevisit: UUID?
+    let successRevisit: UUID?
 
     /// The job to revisit on failure.
-    var failRevisit: UUID?
+    let failRevisit: UUID?
 
     /// The session ID.
-    var session: UUID?
+    let session: UUID?
 
     /// The session to revisit.
-    var sessionRevisit: UUID?
+    let sessionRevisit: UUID?
 
     /// The window of valid successors.
-    var window: ConstrainedWindow?
+    let window: ConstrainedWindow?
     // var allSessionIds: SessionIdStore
 
     /// The cycle data for the job.

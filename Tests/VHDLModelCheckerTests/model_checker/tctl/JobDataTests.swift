@@ -152,34 +152,47 @@ struct JobDataTests {
         )
         #expect(data == equalData)
         #expect(data != differentData)
-        differentData.nodeId = nodeId
-        #expect(data == differentData)
-        differentData.expression = Expression.language(expression: .vhdl(expression: .false))
-        #expect(data != differentData)
-        differentData.expression = expression
-        differentData.history = []
-        #expect(data != differentData)
-        differentData.history = history
-        differentData.currentBranch = []
-        #expect(data != differentData)
-        differentData.currentBranch = currentBranch
-        differentData.historyExpression = nil
-        #expect(data != differentData)
-        differentData.historyExpression = data.historyExpression
-        differentData.successRevisit = nil
-        #expect(data != differentData)
-        differentData.successRevisit = data.successRevisit
-        differentData.failRevisit = nil
-        #expect(data != differentData)
-        differentData.failRevisit = data.failRevisit
-        differentData.session = nil
-        #expect(data != differentData)
-        differentData.session = session
-        differentData.sessionRevisit = nil
-        #expect(data != differentData)
-        differentData.sessionRevisit = data.sessionRevisit
-        differentData.window = nil
-        #expect(data != differentData)
+
+        /// Build a copy of `data`, replacing the given fields.
+        func variant(
+            nodeId: UUID = nodeId,
+            expression: TCTLParser.Expression = expression,
+            history: Set<UUID> = history,
+            currentBranch: [UUID] = currentBranch,
+            historyExpression: TCTLParser.Expression?? = .some(data.historyExpression),
+            successRevisit: UUID?? = .some(data.successRevisit),
+            failRevisit: UUID?? = .some(data.failRevisit),
+            session: UUID?? = .some(session),
+            sessionRevisit: UUID?? = .some(data.sessionRevisit),
+            window: ConstrainedWindow?? = .some(data.window)
+        ) -> JobData {
+            JobData(
+                nodeId: nodeId,
+                expression: expression,
+                history: history,
+                currentBranch: currentBranch,
+                historyExpression: historyExpression.flatMap { $0 },
+                successRevisit: successRevisit.flatMap { $0 },
+                failRevisit: failRevisit.flatMap { $0 },
+                session: session.flatMap { $0 },
+                sessionRevisit: sessionRevisit.flatMap { $0 },
+                window: window.flatMap { $0 }
+            )
+        }
+
+        #expect(data == variant())
+        #expect(data != variant(nodeId: UUID()))
+        #expect(
+            data != variant(expression: Expression.language(expression: .vhdl(expression: .false)))
+        )
+        #expect(data != variant(history: []))
+        #expect(data != variant(currentBranch: []))
+        #expect(data != variant(historyExpression: nil))
+        #expect(data != variant(successRevisit: nil))
+        #expect(data != variant(failRevisit: nil))
+        #expect(data != variant(session: nil))
+        #expect(data != variant(sessionRevisit: nil))
+        #expect(data != variant(window: nil))
 
         let equalValues: Set<JobData> = [data, equalData]
         #expect(equalValues.count == 1)

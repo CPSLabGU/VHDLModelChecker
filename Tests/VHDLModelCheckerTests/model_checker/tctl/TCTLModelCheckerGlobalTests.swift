@@ -82,7 +82,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Always Global.
 
     @Test
-    func testAlwaysFutureGlobalPasses() {
+    func testAlwaysFutureGlobalPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -122,11 +122,11 @@ struct TCTLModelCheckerGlobalTests {
             A G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testAlwaysFutureGlobalFails() {
+    func testAlwaysFutureGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -166,15 +166,15 @@ struct TCTLModelCheckerGlobalTests {
             A G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Always Finally.
 
     @Test
-    func testAlwaysFutureFinallyPasses() {
+    func testAlwaysFutureFinallyPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -214,13 +214,13 @@ struct TCTLModelCheckerGlobalTests {
             A F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testAlwaysFinallyPassesWithoutNegation() throws {
+    func testAlwaysFinallyPassesWithoutNegation() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -276,13 +276,13 @@ struct TCTLModelCheckerGlobalTests {
             A F x = false
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testAlwaysFinallyPassesWithNegation() throws {
+    func testAlwaysFinallyPassesWithNegation() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -338,13 +338,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A F x = false
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testAlwaysFutureFinallyFails() {
+    func testAlwaysFutureFinallyFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -384,15 +384,15 @@ struct TCTLModelCheckerGlobalTests {
             A F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Always Next.
 
     @Test
-    func testAlwaysFutureNextPasses() {
+    func testAlwaysFutureNextPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -432,13 +432,13 @@ struct TCTLModelCheckerGlobalTests {
             A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testAlwaysNextGlobalFails() {
+    func testAlwaysNextGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -478,13 +478,13 @@ struct TCTLModelCheckerGlobalTests {
             A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testAlwaysFutureNextNextPasses() {
+    func testAlwaysFutureNextNextPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -532,13 +532,13 @@ struct TCTLModelCheckerGlobalTests {
             A X A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testAlwaysNextNextGlobalFails() {
+    func testAlwaysNextNextGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -586,15 +586,15 @@ struct TCTLModelCheckerGlobalTests {
             A X A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Always Until.
 
     @Test
-    func testAlwaysFutureUntilPasses() {
+    func testAlwaysFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -634,13 +634,13 @@ struct TCTLModelCheckerGlobalTests {
             A x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testAlwaysFutureUntilFails() {
+    func testAlwaysFutureUntilFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -680,15 +680,15 @@ struct TCTLModelCheckerGlobalTests {
             A x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Always Weak.
 
     @Test
-    func testAlwaysFutureWeakPasses() {
+    func testAlwaysFutureWeakPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -728,13 +728,13 @@ struct TCTLModelCheckerGlobalTests {
             A x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testAlwaysFutureWeakFails() {
+    func testAlwaysFutureWeakFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -774,15 +774,15 @@ struct TCTLModelCheckerGlobalTests {
             A x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Eventually Global.
 
     @Test
-    func testEventuallyFutureGlobalPasses() {
+    func testEventuallyFutureGlobalPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -838,13 +838,13 @@ struct TCTLModelCheckerGlobalTests {
             E G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testEventuallyFutureGlobalFails() {
+    func testEventuallyFutureGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -892,15 +892,15 @@ struct TCTLModelCheckerGlobalTests {
             E G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Eventually Finally.
 
     @Test
-    func testEventuallyFutureFinallyPasses() {
+    func testEventuallyFutureFinallyPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -956,13 +956,13 @@ struct TCTLModelCheckerGlobalTests {
             E F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testEventuallyFutureFinallyFails() {
+    func testEventuallyFutureFinallyFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1010,15 +1010,15 @@ struct TCTLModelCheckerGlobalTests {
             E F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Eventually Next.
 
     @Test
-    func testEventuallyFutureNextPasses() {
+    func testEventuallyFutureNextPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1074,13 +1074,13 @@ struct TCTLModelCheckerGlobalTests {
             E X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testEventuallyFutureNextFails() {
+    func testEventuallyFutureNextFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1136,15 +1136,15 @@ struct TCTLModelCheckerGlobalTests {
             E X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Eventually Weak.
 
     @Test
-    func testEventuallyFutureWeakPasses() {
+    func testEventuallyFutureWeakPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1200,13 +1200,13 @@ struct TCTLModelCheckerGlobalTests {
             E x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testEventuallyFutureWeakFails() {
+    func testEventuallyFutureWeakFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1246,15 +1246,15 @@ struct TCTLModelCheckerGlobalTests {
             E x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Eventually Until.
 
     @Test
-    func testEventuallyFutureUntilPasses() {
+    func testEventuallyFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1310,13 +1310,13 @@ struct TCTLModelCheckerGlobalTests {
             E x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testEventuallyFutureUntilFails() {
+    func testEventuallyFutureUntilFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1356,15 +1356,15 @@ struct TCTLModelCheckerGlobalTests {
             E x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Negation.
 
     @Test
-    func testNegationOnAlwaysFutureGlobalPasses() {
+    func testNegationOnAlwaysFutureGlobalPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1404,13 +1404,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnAlwaysFutureGlobalFails() {
+    func testNegationOnAlwaysFutureGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1450,13 +1450,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnAlwaysFutureFinallyPasses() {
+    func testNegationOnAlwaysFutureFinallyPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1496,13 +1496,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnAlwaysFutureFinallyFails() {
+    func testNegationOnAlwaysFutureFinallyFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1542,13 +1542,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnAlwaysFutureNextPasses() {
+    func testNegationOnAlwaysFutureNextPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1588,13 +1588,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnAlwaysNextGlobalFails() {
+    func testNegationOnAlwaysNextGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1634,13 +1634,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnAlwaysFutureUntilPasses() {
+    func testNegationOnAlwaysFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1680,13 +1680,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnAlwaysFutureUntilFails() {
+    func testNegationOnAlwaysFutureUntilFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1726,13 +1726,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnAlwaysFutureWeakPasses() {
+    func testNegationOnAlwaysFutureWeakPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1772,13 +1772,13 @@ struct TCTLModelCheckerGlobalTests {
             ! A x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnAlwaysFutureWeakFails() {
+    func testNegationOnAlwaysFutureWeakFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1818,12 +1818,12 @@ struct TCTLModelCheckerGlobalTests {
             ! A x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
     @Test
-    func testNegationOnEventuallyFutureGlobalPasses() {
+    func testNegationOnEventuallyFutureGlobalPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1879,13 +1879,13 @@ struct TCTLModelCheckerGlobalTests {
             ! E G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnEventuallyFutureGlobalFails() {
+    func testNegationOnEventuallyFutureGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1933,13 +1933,13 @@ struct TCTLModelCheckerGlobalTests {
             ! E G x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnEventuallyFutureFinallyPasses() {
+    func testNegationOnEventuallyFutureFinallyPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1995,13 +1995,13 @@ struct TCTLModelCheckerGlobalTests {
             ! E F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnEventuallyFutureFinallyFails() {
+    func testNegationOnEventuallyFutureFinallyFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2041,13 +2041,13 @@ struct TCTLModelCheckerGlobalTests {
             ! E F x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnEventuallyFutureNextPasses() {
+    func testNegationOnEventuallyFutureNextPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2103,13 +2103,13 @@ struct TCTLModelCheckerGlobalTests {
             ! E X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnEventuallyFutureNextFails() {
+    func testNegationOnEventuallyFutureNextFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2165,13 +2165,13 @@ struct TCTLModelCheckerGlobalTests {
             ! E X x = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnEventuallyFutureWeakPasses() {
+    func testNegationOnEventuallyFutureWeakPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2227,13 +2227,13 @@ struct TCTLModelCheckerGlobalTests {
             ! E x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnEventuallyFutureWeakFails() {
+    func testNegationOnEventuallyFutureWeakFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2273,13 +2273,13 @@ struct TCTLModelCheckerGlobalTests {
             ! E x = true W y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnEventuallyFutureUntilPasses() {
+    func testNegationOnEventuallyFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2319,13 +2319,13 @@ struct TCTLModelCheckerGlobalTests {
             ! E x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testNegationOnEventuallyFutureUntilFails() {
+    func testNegationOnEventuallyFutureUntilFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2365,15 +2365,15 @@ struct TCTLModelCheckerGlobalTests {
             ! E x = true U y = true
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Disjunction.
 
     @Test
-    func testDisjunctionOnAlwaysFutureGlobalPasses() {
+    func testDisjunctionOnAlwaysFutureGlobalPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2417,13 +2417,13 @@ struct TCTLModelCheckerGlobalTests {
             (A G x = true) V (A G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureGlobalFails() {
+    func testDisjunctionOnAlwaysFutureGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2463,13 +2463,13 @@ struct TCTLModelCheckerGlobalTests {
             (A G x = false) V (A G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureFinallyPasses() {
+    func testDisjunctionOnAlwaysFutureFinallyPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2513,13 +2513,13 @@ struct TCTLModelCheckerGlobalTests {
             (A F x = false) V (A F x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureFinallyFails() {
+    func testDisjunctionOnAlwaysFutureFinallyFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2559,13 +2559,13 @@ struct TCTLModelCheckerGlobalTests {
             (A F x = false) V (A F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureNextPasses() {
+    func testDisjunctionOnAlwaysFutureNextPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2609,13 +2609,13 @@ struct TCTLModelCheckerGlobalTests {
             (A X x = true) V (A X x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnAlwaysNextGlobalFails() {
+    func testDisjunctionOnAlwaysNextGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2655,13 +2655,13 @@ struct TCTLModelCheckerGlobalTests {
             (A X x = false) V (A X x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureUntilPasses() {
+    func testDisjunctionOnAlwaysFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2705,13 +2705,13 @@ struct TCTLModelCheckerGlobalTests {
             (A x = true U y = true) V (A x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureUntilFails() {
+    func testDisjunctionOnAlwaysFutureUntilFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2751,13 +2751,13 @@ struct TCTLModelCheckerGlobalTests {
             (A x = false U y = true) V (A x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureWeakPasses() {
+    func testDisjunctionOnAlwaysFutureWeakPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2801,13 +2801,13 @@ struct TCTLModelCheckerGlobalTests {
             (A x = true W y = true) V (A x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureWeakFails() {
+    func testDisjunctionOnAlwaysFutureWeakFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2847,15 +2847,15 @@ struct TCTLModelCheckerGlobalTests {
             (A x = false W y = true) V (A x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Disjunction - Eventually.
 
     @Test
-    func testDisjunctionOnEventuallyFutureGlobalPasses() {
+    func testDisjunctionOnEventuallyFutureGlobalPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2915,13 +2915,13 @@ struct TCTLModelCheckerGlobalTests {
             (E G x = true) V (E G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureGlobalFails() {
+    func testDisjunctionOnEventuallyFutureGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2969,13 +2969,13 @@ struct TCTLModelCheckerGlobalTests {
             (E G x = false) V (E G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureFinallyPasses() {
+    func testDisjunctionOnEventuallyFutureFinallyPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3035,13 +3035,13 @@ struct TCTLModelCheckerGlobalTests {
             (E F x = true) V (E F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureFinallyFails() {
+    func testDisjunctionOnEventuallyFutureFinallyFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3097,13 +3097,13 @@ struct TCTLModelCheckerGlobalTests {
             (E F x = false) V (E F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureWeakPasses() {
+    func testDisjunctionOnEventuallyFutureWeakPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3163,13 +3163,13 @@ struct TCTLModelCheckerGlobalTests {
             (E x = true W y = true) V (E x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureWeakFails() {
+    func testDisjunctionOnEventuallyFutureWeakFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3209,13 +3209,13 @@ struct TCTLModelCheckerGlobalTests {
             (E x = false W y = true) V (E x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureUntilPasses() {
+    func testDisjunctionOnEventuallyFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3259,13 +3259,13 @@ struct TCTLModelCheckerGlobalTests {
             (E x = true U y = true) V (E x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureUntilFails() {
+    func testDisjunctionOnEventuallyFutureUntilFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3305,15 +3305,15 @@ struct TCTLModelCheckerGlobalTests {
             (E x = false U y = true) V (E x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Conjunction.
 
     @Test
-    func testConjunctionOnAlwaysFutureGlobalPasses() {
+    func testConjunctionOnAlwaysFutureGlobalPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3353,13 +3353,13 @@ struct TCTLModelCheckerGlobalTests {
             (A G x = true) ^ (A G x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureGlobalFails() {
+    func testConjunctionOnAlwaysFutureGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3403,13 +3403,13 @@ struct TCTLModelCheckerGlobalTests {
             (A G x = false) ^ (A G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureFinallyPasses() {
+    func testConjunctionOnAlwaysFutureFinallyPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3449,13 +3449,13 @@ struct TCTLModelCheckerGlobalTests {
             (A F x = true) ^ (A F x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureFinallyFails() {
+    func testConjunctionOnAlwaysFutureFinallyFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3499,13 +3499,13 @@ struct TCTLModelCheckerGlobalTests {
             (A F x = false) ^ (A F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureNextPasses() {
+    func testConjunctionOnAlwaysFutureNextPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3545,13 +3545,13 @@ struct TCTLModelCheckerGlobalTests {
             (A X x = true) ^ (A X x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnAlwaysNextGlobalFails() {
+    func testConjunctionOnAlwaysNextGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3595,13 +3595,13 @@ struct TCTLModelCheckerGlobalTests {
             (A X x = false) ^ (A X x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureUntilPasses() {
+    func testConjunctionOnAlwaysFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3641,13 +3641,13 @@ struct TCTLModelCheckerGlobalTests {
             (A x = true U y = true) ^ (A x = true U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureUntilFails() {
+    func testConjunctionOnAlwaysFutureUntilFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3691,13 +3691,13 @@ struct TCTLModelCheckerGlobalTests {
             (A x = false U y = true) V (A x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureWeakPasses() {
+    func testConjunctionOnAlwaysFutureWeakPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3737,11 +3737,11 @@ struct TCTLModelCheckerGlobalTests {
             (A x = true W y = true) ^ (A x = true W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureWeakFails() {
+    func testConjunctionOnAlwaysFutureWeakFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3785,15 +3785,15 @@ struct TCTLModelCheckerGlobalTests {
             (A x = false W y = true) ^ (A x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Conjunction - Eventually.
 
     @Test
-    func testConjunctionOnEventuallyFutureGlobalPasses() {
+    func testConjunctionOnEventuallyFutureGlobalPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3849,11 +3849,11 @@ struct TCTLModelCheckerGlobalTests {
             (E G x = true) ^ (E G x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureGlobalFails() {
+    func testConjunctionOnEventuallyFutureGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3905,13 +3905,13 @@ struct TCTLModelCheckerGlobalTests {
             (E G x = false) ^ (E G x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureFinallyPasses() {
+    func testConjunctionOnEventuallyFutureFinallyPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3967,11 +3967,11 @@ struct TCTLModelCheckerGlobalTests {
             (E F x = true) ^ (E F x = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureFinallyFails() {
+    func testConjunctionOnEventuallyFutureFinallyFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -4031,13 +4031,13 @@ struct TCTLModelCheckerGlobalTests {
             (E F x = false) ^ (E F x = false)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureWeakPasses() {
+    func testConjunctionOnEventuallyFutureWeakPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -4093,11 +4093,11 @@ struct TCTLModelCheckerGlobalTests {
             (E x = true W y = true) ^ (E x = true W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureWeakFails() {
+    func testConjunctionOnEventuallyFutureWeakFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -4141,13 +4141,13 @@ struct TCTLModelCheckerGlobalTests {
             (E x = false W y = true) ^ (E x = false W y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureUntilPasses() {
+    func testConjunctionOnEventuallyFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -4187,11 +4187,11 @@ struct TCTLModelCheckerGlobalTests {
             (E x = true U y = true) ^ (E x = true U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureUntilFails() {
+    func testConjunctionOnEventuallyFutureUntilFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -4235,8 +4235,8 @@ struct TCTLModelCheckerGlobalTests {
             (E x = false U y = true) ^ (E x = false U y = true)
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 

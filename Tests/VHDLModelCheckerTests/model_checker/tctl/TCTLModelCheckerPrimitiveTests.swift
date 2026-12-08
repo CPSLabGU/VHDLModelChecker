@@ -89,29 +89,29 @@ struct TCTLModelCheckerPrimitiveTests {
 
     /// Test true.
     @Test
-    func testTrue() throws {
+    func testTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     /// Test false.
     @Test
-    func testFalse() throws {
+    func testFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
@@ -119,33 +119,33 @@ struct TCTLModelCheckerPrimitiveTests {
 
     /// Always true.
     @Test
-    func testAlwaysTrue() throws {
+    func testAlwaysTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testAlwaysFalse() throws {
+    func testAlwaysFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testAlwaysFalseWithTrueExpression() throws {
+    func testAlwaysFalseWithTrueExpression() async throws {
         let specRaw = """
             // spec:language VHDL
 
@@ -154,8 +154,8 @@ struct TCTLModelCheckerPrimitiveTests {
             ! A G true
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard let error = rawError as? ModelCheckerError else {
             Issue.record("Got incorrect error!")
@@ -174,303 +174,303 @@ struct TCTLModelCheckerPrimitiveTests {
 
     /// Eventually true.
     @Test
-    func testEventuallyTrue() throws {
+    func testEventuallyTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E G true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testEventuallyFalse() throws {
+    func testEventuallyFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E G false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     // MARK: Always Weak.
 
     @Test
-    func testAlwaysWeak() throws {
+    func testAlwaysWeak() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A false W true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testAlwaysWeakThrowsTrue() throws {
+    func testAlwaysWeakThrowsTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A true W true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testAlwaysWeakThrowsFalse() throws {
+    func testAlwaysWeakThrowsFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A false W false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testAlwaysWeakTrue() throws {
+    func testAlwaysWeakTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A true W false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     // MARK: Always Until.
 
     @Test
-    func testAlwaysUntil() throws {
+    func testAlwaysUntil() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A false U true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testAlwaysUntilThrows() throws {
+    func testAlwaysUntilThrows() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A true U true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testAlwaysUntilThrowsWithoutCompletion() throws {
+    func testAlwaysUntilThrowsWithoutCompletion() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A true U false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testAlwaysUntilThrowsWithoutCompletionFalse() throws {
+    func testAlwaysUntilThrowsWithoutCompletionFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A false U false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     // MARK: Eventually Weak.
 
     @Test
-    func testEventuallyWeak() throws {
+    func testEventuallyWeak() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E false W true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testEventuallyWeakThrowsTrue() throws {
+    func testEventuallyWeakThrowsTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E true W true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testEventuallyWeakThrowsFalse() throws {
+    func testEventuallyWeakThrowsFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E false W false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testEventuallyWeakTrue() throws {
+    func testEventuallyWeakTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E true W false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     // MARK: Eventually Until.
 
     @Test
-    func testEventuallyUntil() throws {
+    func testEventuallyUntil() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E false U true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testEventuallyUntilThrows() throws {
+    func testEventuallyUntilThrows() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E true U true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testEventuallyUntilThrowsWithoutCompletion() throws {
+    func testEventuallyUntilThrowsWithoutCompletion() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E true U false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testEventuallyUntilThrowsWithoutCompletionFalse() throws {
+    func testEventuallyUntilThrowsWithoutCompletionFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E false U false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     // MARK: Conjunction.
 
     @Test
-    func testConjunctionTrueTrue() throws {
+    func testConjunctionTrueTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             true ^ true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testConjunctionTrueFalse() throws {
+    func testConjunctionTrueFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             true ^ false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testConjunctionFalseTrue() throws {
+    func testConjunctionFalseTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             false ^ true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testConjunctionFalseFalse() throws {
+    func testConjunctionFalseFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             false ^ false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testConjunction() throws {
+    func testConjunction() async throws {
         let specs = [
             "A G true ^ true",
             "E G true ^ true",
@@ -502,14 +502,14 @@ struct TCTLModelCheckerPrimitiveTests {
         let specRaw = "// spec:language VHDL"
         for spec in specs {
             let specification = Specification(rawValue: specRaw + "\n\n" + spec)!
-            #expect(throws: Never.self) {
-                try checker.check(structure: iterator, specification: specification)
+            await #expect(throws: Never.self) {
+                try await checker.check(structure: iterator, specification: specification)
             }
         }
     }
 
     @Test
-    func testConjunctionFails() throws {
+    func testConjunctionFails() async throws {
         let specs = [
             "A G true ^ false",
             "A G false ^ true",
@@ -551,8 +551,8 @@ struct TCTLModelCheckerPrimitiveTests {
         let specRaw = "// spec:language VHDL"
         for spec in specs {
             let specification = Specification(rawValue: specRaw + "\n\n" + spec)!
-            let rawError = #expect(throws: (any Error).self) {
-                try checker.check(structure: iterator, specification: specification)
+            let rawError = await #expect(throws: (any Error).self) {
+                try await checker.check(structure: iterator, specification: specification)
             }
             guard
                 let error = rawError as? ModelCheckerError,
@@ -573,59 +573,59 @@ struct TCTLModelCheckerPrimitiveTests {
     // MARK: Disjunction.
 
     @Test
-    func testDisjunctionTrueTrue() throws {
+    func testDisjunctionTrueTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             true V true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testDisjunctionTrueFalse() throws {
+    func testDisjunctionTrueFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             true V false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testDisjunctionFalseTrue() throws {
+    func testDisjunctionFalseTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             false V true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testDisjunctionFalseFalse() throws {
+    func testDisjunctionFalseFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             false V false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testDisjunction() throws {
+    func testDisjunction() async throws {
         let specs = [
             "E G true V false",
             "E G false V true",
@@ -651,14 +651,14 @@ struct TCTLModelCheckerPrimitiveTests {
             print("Checking \(index + 1) of \(specs.count)")
             // fflush(stdout)
             let specification = Specification(rawValue: specRaw + "\n\n" + spec + "\n")!
-            #expect(throws: Never.self) {
-                try checker.check(structure: iterator, specification: specification)
+            await #expect(throws: Never.self) {
+                try await checker.check(structure: iterator, specification: specification)
             }
         }
     }
 
     @Test
-    func testDisjunctionFails() throws {
+    func testDisjunctionFails() async throws {
         let specs = [
             "A G false V false",
             "A F false V false",
@@ -670,8 +670,8 @@ struct TCTLModelCheckerPrimitiveTests {
         let specRaw = "// spec:language VHDL"
         for spec in specs {
             let specification = Specification(rawValue: specRaw + "\n\n" + spec)!
-            let rawError = #expect(throws: (any Error).self) {
-                try checker.check(structure: iterator, specification: specification)
+            let rawError = await #expect(throws: (any Error).self) {
+                try await checker.check(structure: iterator, specification: specification)
             }
             guard
                 let error = rawError as? ModelCheckerError,
@@ -692,33 +692,33 @@ struct TCTLModelCheckerPrimitiveTests {
     // MARK: Negation.
 
     @Test
-    func testNegationTrue() throws {
+    func testNegationTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             !true
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testNegationFalse() throws {
+    func testNegationFalse() async throws {
         let specRaw = """
             // spec:language VHDL
 
             !false
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testNegation() throws {
+    func testNegation() async throws {
         let specs = [
             "A G !false",
             "!A G false",
@@ -743,14 +743,14 @@ struct TCTLModelCheckerPrimitiveTests {
                 Issue.record("Failed to parse \(spec)")
                 return
             }
-            #expect(throws: Never.self) {
-                try checker.check(structure: iterator, specification: specification)
+            await #expect(throws: Never.self) {
+                try await checker.check(structure: iterator, specification: specification)
             }
         }
     }
 
     @Test
-    func testNegationFails() throws {
+    func testNegationFails() async throws {
         let specs = [
             "A G !true",
             "!A G true",
@@ -779,8 +779,8 @@ struct TCTLModelCheckerPrimitiveTests {
                 Issue.record("Failed to parse \(spec)")
                 return
             }
-            #expect(throws: (any Error).self) {
-                try checker.check(structure: iterator, specification: specification)
+            await #expect(throws: (any Error).self) {
+                try await checker.check(structure: iterator, specification: specification)
             }
         }
     }
@@ -788,7 +788,7 @@ struct TCTLModelCheckerPrimitiveTests {
     // MARK: Constraints.
 
     @Test
-    func testTruePassingConstraint() throws {
+    func testTruePassingConstraint() async throws {
         let specRaw = """
             // spec:language VHDL
 
@@ -803,26 +803,26 @@ struct TCTLModelCheckerPrimitiveTests {
             {A true W true}_{t >= 0 us}
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testTrueFailingConstraint() throws {
+    func testTrueFailingConstraint() async throws {
         let specRaw = """
             // spec:language VHDL
 
             {A F true}_{t < 0 us}
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testFalsePassingConstraint() throws {
+    func testFalsePassingConstraint() async throws {
         let specRaw = """
             // spec:language VHDL
 
@@ -837,21 +837,21 @@ struct TCTLModelCheckerPrimitiveTests {
             {A false W false}_{t >= 0 us}
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testFalseFailingConstraint() throws {
+    func testFalseFailingConstraint() async throws {
         let specRaw = """
             // spec:language VHDL
 
             {A F false}_{t < 0 us}
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 

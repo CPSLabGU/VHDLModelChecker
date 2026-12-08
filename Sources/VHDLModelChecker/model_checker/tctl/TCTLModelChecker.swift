@@ -64,7 +64,7 @@ import VHDLKripkeStructures
 final class TCTLModelChecker<T> where T: JobStorable {
 
     /// The store to use for storing pending jobs.
-    private var store: T
+    private let store: T
 
     /// Whether to enable debug prints.
     private var debug = false
@@ -80,8 +80,8 @@ final class TCTLModelChecker<T> where T: JobStorable {
     /// - Parameters:
     ///   - structure: The Kripke structure to verify.
     ///   - specification: The specification to verify `structure` against.
-    func check(structure: KripkeStructureIterator, specification: Specification) throws {
-        try self.store.reset()
+    func check(structure: KripkeStructureIterator, specification: Specification) async throws {
+        try await self.store.reset()
         let clock = ContinuousClock()
         let totalRequirements = specification.requirements.count
         for (index, expression) in specification.requirements.enumerated() {
@@ -104,12 +104,12 @@ final class TCTLModelChecker<T> where T: JobStorable {
                     sessionRevisit: nil,
                     window: nil
                 )
-                try self.store.addJob(data: job)
+                try await self.store.addJob(data: job)
             }
             // fflush(stdout)
-            let elapsedTime = try clock.measure {
-                while let jobId = try self.store.next {
-                    try handleJob(withId: jobId, structure: structure)
+            let elapsedTime = try await clock.measure {
+                while let jobId = try await self.store.next {
+                    try await handleJob(withId: jobId, structure: structure)
                 }
             }
             print("Finished Requirement \(index + 1) in \(elapsedTime).\n\n")
@@ -151,8 +151,8 @@ final class TCTLModelChecker<T> where T: JobStorable {
     /// - Parameters:
     ///   - jobId: The ID of the job to verify.
     ///   - structure: The Kripke structure to verify against.
-    private func handleJob(withId jobId: UUID, structure: KripkeStructureIterator) throws {
-        let job = try self.store.job(withId: jobId)
+    private func handleJob(withId jobId: UUID, structure: KripkeStructureIterator) async throws {
+        let job = try await self.store.job(withId: jobId)
         // print("""
         // Job:
         //     node id: \(job.nodeId.uuidString)
@@ -169,7 +169,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
         guard !job.isAboveWindow else {
             // print("Above Window\n\n")
             // fflush(stdout)
-            try fail(structure: structure, job: job) { _ in
+            try await fail(structure: structure, job: job) { _ in
                 ModelCheckerError.mismatchedConstraints(constraints: [])
             }
             return
@@ -191,25 +191,25 @@ final class TCTLModelChecker<T> where T: JobStorable {
                     sessionRevisit: job.sessionRevisit,
                     window: job.window?.addCost(cost: successor.cost)
                 )
-                try self.store.addJob(data: newJob)
+                try await self.store.addJob(data: newJob)
             }
             return
         }
-        guard !(try store.inCycle(job)) else {
+        guard !(try await store.inCycle(job)) else {
             // print("In Cycle\n\n")
             // fflush(stdout)
             guard
                 let session = job.session,
-                try self.store.isComplete(session: session),
-                try self.store.error(session: session) == nil,
+                try await self.store.isComplete(session: session),
+                try await self.store.error(session: session) == nil,
                 let revisit = job.sessionRevisit
             else {
                 return
             }
-            try self.store.addJob(job: try self.store.job(withId: revisit))
+            try await self.store.addJob(job: try await self.store.job(withId: revisit))
             return
         }
-        if let session = job.session, try self.store.error(session: session) != nil {
+        if let session = job.session, try await self.store.error(session: session) != nil {
             // print("Session Error\n\n")
             // fflush(stdout)
             return
@@ -227,7 +227,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 historyExpression: historyExpression,
                 structure: structure
             )
-            try self.store.addJob(data: newJob)
+            try await self.store.addJob(data: newJob)
             return
         }
         // if job.expression.historyExpression == nil {
@@ -284,7 +284,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 inCycle: self.inCycle(job: job, edges: successors)
             )
         } catch let error as VerificationError {
-            try fail(structure: structure, job: job) {
+            try await fail(structure: structure, job: job) {
                 ModelCheckerError(
                     error: error,
                     currentBranch: $0,
@@ -299,7 +299,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
             throw error
         }
         if !invalidResults.isEmpty {
-            try createNewJobs(
+            try await createNewJobs(
                 currentJob: job,
                 structure: structure,
                 results: invalidResults,
@@ -310,7 +310,12 @@ final class TCTLModelChecker<T> where T: JobStorable {
             }
         }
         guard results.isEmpty else {
-            try createNewJobs(currentJob: job, structure: structure, results: results, successors: successors)
+            try await createNewJobs(
+                currentJob: job,
+                structure: structure,
+                results: results,
+                successors: successors
+            )
             return
         }
         // if let failingConstraint = job.constraints.first(where: {
@@ -324,7 +329,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
         //         )
         //     }
         // }
-        try succeed(job: job)
+        try await succeed(job: job)
     }
 
     // swiftlint:enable cyclomatic_complexity
@@ -341,7 +346,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
         structure: KripkeStructureIterator,
         results: [VerifyStatus],
         successors: S
-    ) throws where S.Iterator.Element == NodeEdge {
+    ) async throws where S.Iterator.Element == NodeEdge {
         for result in results {
             switch result {
             // case .addConstraints(let expression, let constraints):
@@ -355,20 +360,25 @@ final class TCTLModelChecker<T> where T: JobStorable {
                     if job.window == nil {
                         throw ModelCheckerError.internalError
                     } else {
-                        try fail(structure: structure, job: job) { _ in
+                        try await fail(structure: structure, job: job) { _ in
                             ModelCheckerError.mismatchedConstraints(constraints: [])
                         }
                         return
                     }
                 }
                 for successor in successors {
-                    try self.store.addJob(
+                    try await self.store.addJob(
                         data: JobData(expression: expression, successor: successor, job: job)
                     )
                 }
             case .revisitting(let expression, let revisit):
-                try self.store.addJob(
-                    data: try JobData(expression: expression, revisit: revisit, job: job, store: &self.store)
+                try await self.store.addJob(
+                    data: try await JobData(
+                        expression: expression,
+                        revisit: revisit,
+                        job: job,
+                        store: self.store
+                    )
                 )
             }
         }
@@ -376,12 +386,12 @@ final class TCTLModelChecker<T> where T: JobStorable {
 
     /// Handle a successful job.
     /// - Parameter job: The job that succeeded.
-    private func succeed(job: Job) throws {
+    private func succeed(job: Job) async throws {
         if let revisitId = job.successRevisit {
             // print("Revisiting success revisit: \(revisitId)")
             // fflush(stdout)
-            let revisit = try self.store.job(withId: revisitId)
-            try self.store.addJob(job: revisit)
+            let revisit = try await self.store.job(withId: revisitId)
+            try await self.store.addJob(job: revisit)
         }
         if let revisit = job.sessionRevisit {
             // print("Revisiting Session: \(revisit)")
@@ -389,9 +399,9 @@ final class TCTLModelChecker<T> where T: JobStorable {
             guard let session = job.session else {
                 throw ModelCheckerError.internalError
             }
-            if try self.store.isComplete(session: session) {
-                let revisit = try self.store.job(withId: revisit)
-                try self.store.addJob(job: revisit)
+            if try await self.store.isComplete(session: session) {
+                let revisit = try await self.store.job(withId: revisit)
+                try await self.store.addJob(job: revisit)
             }
         }
     }
@@ -405,8 +415,8 @@ final class TCTLModelChecker<T> where T: JobStorable {
         structure: KripkeStructureIterator,
         job: Job,
         error: ModelCheckerError
-    ) throws {
-        try fail(structure: structure, job: job) { _ in error }
+    ) async throws {
+        try await fail(structure: structure, job: job) { _ in error }
     }
 
     /// Handle a failed job.
@@ -418,10 +428,12 @@ final class TCTLModelChecker<T> where T: JobStorable {
         structure: KripkeStructureIterator,
         job: Job,
         computeError: ([Node]) -> ModelCheckerError
-    ) throws {
-        _ = try job.failRevisit.map { try self.store.addJob(job: try self.store.job(withId: $0)) }
+    ) async throws {
+        if let failRevisit = job.failRevisit {
+            try await self.store.addJob(job: try await self.store.job(withId: failRevisit))
+        }
         if let session = job.session {
-            try self.store.failSession(
+            try await self.store.failSession(
                 id: session,
                 error: error(structure: structure, job: job, computeError)
             )
@@ -581,8 +593,8 @@ extension JobData {
         expression: TCTLParser.Expression,
         revisit: RevisitExpression,
         job: Job,
-        store: inout T
-    ) throws where T: JobStorable {
+        store: T
+    ) async throws where T: JobStorable {
         switch revisit {
         case .ignored:
             let newRevisit = JobData(
@@ -615,8 +627,8 @@ extension JobData {
                 history: job.history,
                 currentBranch: job.currentBranch,
                 historyExpression: job.historyExpression,
-                successRevisit: try store.job(forData: newRevisit).id,
-                failRevisit: try store.job(forData: trueJob).id,
+                successRevisit: try await store.job(forData: newRevisit).id,
+                failRevisit: try await store.job(forData: trueJob).id,
                 session: nil,
                 sessionRevisit: nil,
                 window: job.window
@@ -634,7 +646,7 @@ extension JobData {
                 sessionRevisit: job.sessionRevisit,
                 window: job.window
             )
-            let id = try store.job(forData: newRevisit).id
+            let id = try await store.job(forData: newRevisit).id
             self.init(
                 nodeId: job.nodeId,
                 expression: revisit.expression,
@@ -678,8 +690,8 @@ extension JobData {
                 history: job.history,
                 currentBranch: job.currentBranch,
                 historyExpression: job.historyExpression,
-                successRevisit: try store.job(forData: trueJob).id,
-                failRevisit: try store.job(forData: newRevisit).id,
+                successRevisit: try await store.job(forData: trueJob).id,
+                failRevisit: try await store.job(forData: newRevisit).id,
                 session: nil,
                 sessionRevisit: nil,
                 window: job.window

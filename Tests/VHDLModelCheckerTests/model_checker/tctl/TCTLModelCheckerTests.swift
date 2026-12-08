@@ -93,15 +93,15 @@ struct TCTLModelCheckerTests {
     // }
 
     @Test
-    func testSimpleAlwaysNext() throws {
+    func testSimpleAlwaysNext() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A X (currentState /= Initial)
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -119,15 +119,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testSimpleAlwaysGlobal() throws {
+    func testSimpleAlwaysGlobal() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G failureCount < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard let error = rawError as? ModelCheckerError, case .internalError = error else {
             Issue.record("Got incorrect error!")
@@ -136,15 +136,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testIncorrectFailureCountAlwaysGlobal() throws {
+    func testIncorrectFailureCountAlwaysGlobal() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -159,15 +159,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testSimpleAlwaysFinally() throws {
+    func testSimpleAlwaysFinally() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A F failureCount < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard let error = rawError as? ModelCheckerError, case .internalError = error else {
             Issue.record("Got incorrect error!")
@@ -176,15 +176,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testSimpleAlwaysGlobalTrue() throws {
+    func testSimpleAlwaysGlobalTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G failureCount >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard let error = rawError as? ModelCheckerError, case .internalError = error else {
             Issue.record("Got incorrect error!")
@@ -193,15 +193,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testSimpleAlwaysFinallyTrue() throws {
+    func testSimpleAlwaysFinallyTrue() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A F failureCount >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard let error = rawError as? ModelCheckerError, case .internalError = error else {
             Issue.record("Got incorrect error!")
@@ -210,15 +210,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testSimpleAlwaysFinallyFailure() throws {
+    func testSimpleAlwaysFinallyFailure() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A F \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -236,15 +236,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testSimpleAlwaysNextFailure() throws {
+    func testSimpleAlwaysNextFailure() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A X \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -262,93 +262,93 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testSimpleAlwaysGlobalSuccess() throws {
+    func testSimpleAlwaysGlobalSuccess() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testSimpleAlwaysFinallySuccess() throws {
+    func testSimpleAlwaysFinallySuccess() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A F \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testSimpleAlwaysNextSuccess() throws {
+    func testSimpleAlwaysNextSuccess() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A X \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testSimpleExistsGlobalSuccess() throws {
+    func testSimpleExistsGlobalSuccess() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E G \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testSimpleExistsFinallySuccess() throws {
+    func testSimpleExistsFinallySuccess() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E F \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testSimpleExistsNextSuccess() throws {
+    func testSimpleExistsNextSuccess() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E X \(VariableName.failureCount.rawValue) >= 0
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testSimpleExistsGlobalFailure() throws {
+    func testSimpleExistsGlobalFailure() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E G \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -366,15 +366,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testSimpleExistsFinallyFailure() throws {
+    func testSimpleExistsFinallyFailure() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E F \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -392,15 +392,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testSimpleExistsNextFailure() throws {
+    func testSimpleExistsNextFailure() async throws {
         let specRaw = """
             // spec:language VHDL
 
             E X \(VariableName.failureCount.rawValue) < 0
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -418,15 +418,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testModelCheckerBounds() throws {
+    func testModelCheckerBounds() async throws {
         let specRaw = """
             // spec:language VHDL
 
             {A X recoveryMode /= '1'}_{t < 1 ns}
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError, case .mismatchedConstraints = error
@@ -442,15 +442,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testImplicationFails() throws {
+    func testImplicationFails() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G recoveryMode = '1' -> A X recoveryMode /= '1'
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -468,28 +468,28 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testImplication() throws {
+    func testImplication() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G recoveryMode = '1' -> A G recoveryMode = '1'
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testModelCheckerFails() throws {
+    func testModelCheckerFails() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G recoveryMode = '1' -> {A X recoveryMode /= '1'}_{t < 2 us}
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -511,15 +511,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testModelCheckerFailsForTimeConstraint() throws {
+    func testModelCheckerFailsForTimeConstraint() async throws {
         let specRaw = """
             // spec:language VHDL
 
             {A X recoveryMode /= '1'}_{t < 100 ns}
             """
         let spec = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
         guard
             let error = rawError as? ModelCheckerError,
@@ -537,15 +537,15 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testModelCheckerFailsForImpliesTimeConstraint() throws {
+    func testModelCheckerFailsForImpliesTimeConstraint() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G (recoveryMode = '1' -> {A X recoveryMode = '1'}_{t < 100 ns})
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: spec)
         }  //
         // guard
         //     let error = $0 as? ModelCheckerError,
@@ -564,20 +564,20 @@ struct TCTLModelCheckerTests {
     }
 
     @Test
-    func testModelCheckerSucceedsWithTimeConstraint() throws {
+    func testModelCheckerSucceedsWithTimeConstraint() async throws {
         let specRaw = """
             // spec:language VHDL
 
             A G (recoveryMode = '1' -> {A X recoveryMode = '1'}_{t <= 1 us})
             """
         let spec = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testImpliesCycle() throws {
+    func testImpliesCycle() async throws {
         let specRaw = """
             // spec:language VHDL
 
@@ -585,13 +585,13 @@ struct TCTLModelCheckerTests {
             """
         let spec = Specification(rawValue: specRaw)!
         let iterator = KripkeStructureIterator(structure: KripkeStructureTestable.modeSelectorKripkeStructure)
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
     @Test
-    func testExistsUntil() throws {
+    func testExistsUntil() async throws {
         let specRaw = """
             // spec:language VHDL
 
@@ -601,8 +601,8 @@ struct TCTLModelCheckerTests {
         let iterator = KripkeStructureIterator(
             structure: KripkeStructureTestable.modeSelectorKripkeStructureOld
         )
-        #expect(throws: Never.self) {
-            try checker.check(structure: iterator, specification: spec)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: spec)
         }
     }
 
@@ -614,7 +614,6 @@ struct TCTLModelCheckerTests {
     //     """
     //     let spec = Specification(rawValue: specRaw)!
     //     let iterator = KripkeStructureIterator(structure: KripkeStructureTestable.modeSelectorKripkeStructure)
-    //     XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
     // }
 
     // func testLargeImpliesAnd() throws {
@@ -625,7 +624,6 @@ struct TCTLModelCheckerTests {
     //     """
     //     let spec = Specification(rawValue: specRaw)!
     //     let iterator = KripkeStructureIterator(structure: KripkeStructureTestable.modeSelectorKripkeStructure)
-    //     XCTAssertNoThrow(try checker.check(structure: iterator, specification: spec))
     // }
 
 }

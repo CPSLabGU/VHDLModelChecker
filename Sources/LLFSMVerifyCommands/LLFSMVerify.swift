@@ -59,7 +59,7 @@ import VHDLKripkeStructures
 import VHDLModelChecker
 
 /// The main command line tool for verifying VHDL Kripke structures against requirements.
-public struct LLFSMVerify: ParsableCommand {
+public struct LLFSMVerify: AsyncParsableCommand {
 
     /// The command configuration.
     public static let configuration = CommandConfiguration(
@@ -161,18 +161,18 @@ public struct LLFSMVerify: ParsableCommand {
 
     /// The main run function.
     @inlinable
-    public func run() throws {
+    public func run() async throws {
         let baseURL = URL(fileURLWithPath: structurePath, isDirectory: machine)
         let structureURL =
             machine
             ? baseURL.appendingPathComponent("output.json", isDirectory: false)
             : baseURL
-        try self.verify(structureURL: structureURL)
+        try await self.verify(structureURL: structureURL)
     }
 
     /// Verify the structure against the requirements.
     @inlinable
-    func verify(structureURL: URL) throws {
+    func verify(structureURL: URL) async throws {
         let requirements = try specRaw.compactMap { RequirementsSpecification(rawValue: $0) }
         guard requirements.count == (try specRaw.count) else {
             throw ModelCheckerError.internalError
@@ -182,7 +182,7 @@ public struct LLFSMVerify: ParsableCommand {
         let structure = try decoder.decode(KripkeStructure.self, from: structureData)
         let modelChecker = VHDLModelChecker()
         do {
-            try modelChecker.verify(
+            try await modelChecker.verify(
                 structure: structure,
                 against: requirements,
                 store: self.store,

@@ -60,8 +60,8 @@ import LLFSMVerifyCommands
 enum DelegateCommand {
 
     /// Run the main command from `LLFSMVerify`.
-    static func main() {
-        LLFSMVerify.main()
+    static func main() async {
+        await LLFSMVerify.main()
     }
 
 }

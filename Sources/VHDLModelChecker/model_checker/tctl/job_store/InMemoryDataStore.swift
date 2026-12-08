@@ -56,7 +56,7 @@
 import Foundation
 
 /// A job store that stores jobs in memory.
-class InMemoryDataStore: JobStorable {
+actor InMemoryDataStore: JobStorable {
 
     /// The session data for a job.
     private final class SessionData {

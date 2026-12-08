@@ -82,7 +82,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Always Global
 
     @Test
-    func testConstraintsAlwaysFutureGlobalPassesSimple() {
+    func testConstraintsAlwaysFutureGlobalPassesSimple() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -133,11 +133,11 @@ struct TCTLModelCheckerConstraintsTests {
             {A G x = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConstraintsAlwaysFutureGlobalPassesOverlappingWindow() {
+    func testConstraintsAlwaysFutureGlobalPassesOverlappingWindow() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -188,11 +188,11 @@ struct TCTLModelCheckerConstraintsTests {
             {A G x = true}_{E > 5 uJ, t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConstraintsAlwaysFutureGlobalFails() {
+    func testConstraintsAlwaysFutureGlobalFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -243,13 +243,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A G x = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureGlobalFailsOverlappingWindow() {
+    func testConstraintsAlwaysFutureGlobalFailsOverlappingWindow() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -300,8 +300,8 @@ struct TCTLModelCheckerConstraintsTests {
             {A G x = true}_{E > 15 uJ, t <= 10 us, t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
         guard let error = rawError as? ModelCheckerError else {
             Issue.record("Expected ModelCheckerError")
@@ -321,7 +321,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Always Finally
 
     @Test
-    func testConstraintsAlwaysFutureFinallyPasses() {
+    func testConstraintsAlwaysFutureFinallyPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -372,11 +372,11 @@ struct TCTLModelCheckerConstraintsTests {
             {A F x = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyFailsBadBranch() {
+    func testConstraintsAlwaysFutureFinallyFailsBadBranch() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -427,13 +427,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A F x = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyPassesOverlappingWindow() {
+    func testConstraintsAlwaysFutureFinallyPassesOverlappingWindow() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -484,11 +484,11 @@ struct TCTLModelCheckerConstraintsTests {
             {A F x = true}_{E > 5 uJ, t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyFailsBadBranchOverlappingWindow() {
+    func testConstraintsAlwaysFutureFinallyFailsBadBranchOverlappingWindow() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -539,13 +539,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A F x = true}_{E > 5 uJ, t <= 1 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyFails() {
+    func testConstraintsAlwaysFutureFinallyFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -596,13 +596,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A F x = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyFailsOverlappingWindow() {
+    func testConstraintsAlwaysFutureFinallyFailsOverlappingWindow() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -653,8 +653,8 @@ struct TCTLModelCheckerConstraintsTests {
             {A F x = true}_{t < 10 us, E > 15 uJ, t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
         guard let error = rawError as? ModelCheckerError else {
             Issue.record("Expected ModelCheckerError")
@@ -675,7 +675,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Always Next
 
     @Test
-    func testConstraintsAlwaysFutureNextPasses() {
+    func testConstraintsAlwaysFutureNextPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -726,11 +726,11 @@ struct TCTLModelCheckerConstraintsTests {
             {A X x = true}_{t >= 0 us, t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFailsWithBadBranch() {
+    func testConstraintsAlwaysFutureNextFailsWithBadBranch() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -783,13 +783,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A X x = true}_{t >= 0 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextPassesOverlappingWindow() {
+    func testConstraintsAlwaysFutureNextPassesOverlappingWindow() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -840,13 +840,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A X x = true}_{t <= 2 us, E > 5 uJ, E <= 20 uJ}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFailsUnsatisfiedOverlappingWindow() {
+    func testConstraintsAlwaysFutureNextFailsUnsatisfiedOverlappingWindow() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -897,13 +897,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A X x = true}_{t <= 2 us, E > 5 uJ, E <= 20 uJ}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFailsBadBranchOverlappingWindow() {
+    func testConstraintsAlwaysFutureNextFailsBadBranchOverlappingWindow() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -954,13 +954,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A X x = true}_{t <= 2 us, E > 5 uJ, E < 20 uJ}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFails() {
+    func testConstraintsAlwaysFutureNextFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1011,13 +1011,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A X x = true}_{t < 1500 ns}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFailsOverlappingWindow() {
+    func testConstraintsAlwaysFutureNextFailsOverlappingWindow() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1068,8 +1068,8 @@ struct TCTLModelCheckerConstraintsTests {
             {A X x = true}_{t <= 2 us, E > 20 uJ}
             """
         let specification = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
         guard let error = rawError as? ModelCheckerError else {
             Issue.record("Expected ModelCheckerError")
@@ -1089,7 +1089,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Always Until
 
     @Test
-    func testConstraintsAlwaysFutureUntilPasses() {
+    func testConstraintsAlwaysFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1139,11 +1139,11 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true U y = true}_{t <= 3 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConstraintsAlwaysFutureUntilFailsUnsatisfied() {
+    func testConstraintsAlwaysFutureUntilFailsUnsatisfied() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1193,13 +1193,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true U y = true}_{t <= 3 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureUntilFailsBadBranch() {
+    func testConstraintsAlwaysFutureUntilFailsBadBranch() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1250,13 +1250,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true U y = true}_{t < 1500 ns}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     @Test
-    func testConstraintsAlwaysFutureUntilFailsBadSubBranch() {
+    func testConstraintsAlwaysFutureUntilFailsBadSubBranch() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1307,8 +1307,8 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true U y = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        let rawError = #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
         guard let error = rawError as? ModelCheckerError else {
             Issue.record("Expected ModelCheckerError")
@@ -1324,7 +1324,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsLowerAlwaysFutureUntilPasses() {
+    func testConstraintsLowerAlwaysFutureUntilPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1375,11 +1375,11 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true U y = true}_{t >= 3 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConstraintsAlwaysFutureUntilFails() {
+    func testConstraintsAlwaysFutureUntilFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1430,15 +1430,15 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true U y = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Always Weak
 
     @Test
-    func testConstraintsAlwaysFutureWeakPasses() {
+    func testConstraintsAlwaysFutureWeakPasses() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1491,11 +1491,11 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true W y = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
     @Test
-    func testConstraintsAlwaysFutureWeakFails() {
+    func testConstraintsAlwaysFutureWeakFails() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1546,15 +1546,15 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true W y = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: (any Error).self) {
-            try checker.check(structure: iterator, specification: specification)
+        await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
         }
     }
 
     // MARK: Eventually Next
 
     @Test
-    func testConstraintsEventuallyFutureNextPassesWithBadBranch() {
+    func testConstraintsEventuallyFutureNextPassesWithBadBranch() async {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1607,7 +1607,7 @@ struct TCTLModelCheckerConstraintsTests {
             {E X x = true}_{t >= 0 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        #expect(throws: Never.self) { try checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
 }
