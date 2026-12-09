@@ -102,7 +102,7 @@ final class JobData: Equatable, Hashable, Sendable {
             failRevisit: failRevisit,
             session: session,
             sessionRevisit: sessionRevisit,
-            window: window
+            window: window?.settled
         )
     }
 

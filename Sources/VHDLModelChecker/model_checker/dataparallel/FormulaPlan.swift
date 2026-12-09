@@ -56,8 +56,8 @@
 import TCTLParser
 import VHDLKripkeStructures
 
-/// The window of accumulated cost in which a quantified expression is evaluated.
-struct PlanWindow: Hashable, Sendable {
+/// The bounds on one kind of accumulated cost.
+struct PlanBound: Hashable, Sendable {
 
     /// The symbol of the cost, such as `t` for time.
     let symbol: ConstraintSymbol
@@ -69,6 +69,16 @@ struct PlanWindow: Hashable, Sendable {
     ///
     /// This is `ScientificQuantity.max` when there is no upper bound.
     let maximum: ScientificQuantity
+
+}
+
+/// The window of accumulated cost in which a quantified expression is evaluated.
+///
+/// An expression is evaluated where every kind of cost is within its bounds.
+struct PlanWindow: Hashable, Sendable {
+
+    /// The bounds of every kind of cost that is constrained, ordered by symbol.
+    let bounds: [PlanBound]
 
 }
 
@@ -206,8 +216,8 @@ struct FormulaPlan: Sendable {
     ///   - expression: A normalised expression.
     ///   - granularities: The granularity of every kind of cost in the structure being verified. These
     ///     are required to evaluate constrained expressions.
-    /// - Returns: `nil` if the expression uses features that are not supported yet, such as constraints on
-    ///   more than one kind of cost or a constraint that is not equal to a value.
+    /// - Returns: `nil` if the expression uses features that are not supported yet, such as a constraint
+    ///   that is not equal to a value.
     init?(expression: TCTLParser.Expression, granularities: [ConstraintSymbol: ScientificQuantity] = [:]) {
         self.granularities = granularities
         guard let root = index(of: expression) else {
@@ -254,17 +264,17 @@ struct FormulaPlan: Sendable {
             return nil
         }
         let symbols = Set(minimums.keys).union(maximums.keys)
-        guard symbols.count == 1, let symbol = symbols.first else {
+        guard !symbols.isEmpty else {
             return nil
         }
-        let window = PlanWindow(
-            symbol: symbol,
-            minimum: minimums[symbol] ?? .zero,
-            maximum: maximums[symbol] ?? .max
-        )
-        guard window.minimum <= window.maximum else {
+        let bounds = symbols.sorted()
+            .map {
+                PlanBound(symbol: $0, minimum: minimums[$0] ?? .zero, maximum: maximums[$0] ?? .max)
+            }
+        guard bounds.allSatisfy({ $0.minimum <= $0.maximum }) else {
             return add(.constant(false))
         }
+        let window = PlanWindow(bounds: bounds)
         let kind: WindowedOperation.Kind
         switch path {
         case .next(let expression):

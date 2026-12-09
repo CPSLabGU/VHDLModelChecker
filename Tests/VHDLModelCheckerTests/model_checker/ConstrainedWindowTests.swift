@@ -162,6 +162,30 @@ struct ConstrainedWindowTests {
         #expect(window.addCost(cost: cost).isWithinWindow)
     }
 
+    /// Test costs without an upper bound stop mattering once they reach their minimum.
+    @Test
+    func settledLimitsUnboundedCosts() {
+        let window = ConstrainedWindow(cost: cost, timeMinimum: .twous, timeMaximum: .oneus)
+        // Time has an upper bound so it is kept, and energy has none so it is limited to its minimum.
+        let bounded = window.addCost(cost: cost)
+        let boundedTime = bounded.currentCost(constraint: timeSymbol)
+        #expect(bounded.settled.currentCost(constraint: timeSymbol) == boundedTime)
+        #expect(bounded.settled.currentCost(constraint: energySymbol) == .zero)
+        let open = ConstrainedWindow(cost: cost, timeMinimum: .twous)
+        let later = open.addCost(cost: cost).addCost(cost: cost)
+        #expect(later.settled == later.addCost(cost: cost).settled)
+        #expect(later.settled.currentCost(constraint: timeSymbol) == .twous)
+        #expect(later.settled.isWithinWindow == later.isWithinWindow)
+    }
+
+    /// Test costs that have not reached their minimum are kept.
+    @Test
+    func settledKeepsCostsBelowTheirMinimum() {
+        let window = ConstrainedWindow(cost: cost, timeMinimum: .twous, energyMinimum: .twentyuJ)
+        #expect(window.settled == window)
+        #expect(window.settled.isBelowWindow)
+    }
+
     /// Test equality and hashing.
     @Test
     func equalityAndHashing() {

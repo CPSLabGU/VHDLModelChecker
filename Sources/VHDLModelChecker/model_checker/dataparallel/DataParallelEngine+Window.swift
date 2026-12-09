@@ -55,82 +55,6 @@
 
 import Foundation
 
-// swiftlint:disable file_length
-
-/// The layers of accumulated cost that a window is evaluated over.
-///
-/// All accumulated costs are whole multiples of `unit` granules, so a window is a finite sequence of
-/// layers numbered by how many units of cost have been spent since the window opened. A node costs a whole
-/// number of layers to leave.
-struct WindowLayout {
-
-    /// The most layers that are evaluated.
-    ///
-    /// Larger windows are left to the job-based checker.
-    static let layerLimit = 100_000
-
-    /// The first layer that is inside the window.
-    let minLayer: Int
-
-    /// The last layer that is inside the window, or `nil` if the window has no upper bound.
-    let maxLayer: Int?
-
-    /// The nodes that can be left for free.
-    let zero: BitSet
-
-    /// The nodes that cost a given positive number of layers to leave.
-    let classes: [(cost: Int, nodes: BitSet)]
-
-    /// The number of layers that have to be evaluated.
-    var layerCount: Int {
-        (maxLayer ?? minLayer) + 1
-    }
-
-    /// Create a layout.
-    /// - Parameters:
-    ///   - window: The window.
-    ///   - costs: The cost of leaving every node.
-    init(window: PlanWindow, costs: NodeCosts) throws {
-        var unit = 0
-        for cost in costs.costs where cost > 0 {
-            unit = Self.greatestCommonDivisor(unit, Int(cost))
-        }
-        unit = max(unit, 1)
-        let minUnits = NodeCosts.units(of: window.minimum, granularity: costs.granularity)
-        minLayer = (minUnits + unit - 1) / unit
-        if window.maximum == .max {
-            maxLayer = nil
-        } else {
-            maxLayer = NodeCosts.units(of: window.maximum, granularity: costs.granularity) / unit
-        }
-        guard (maxLayer ?? minLayer) < Self.layerLimit else {
-            throw DataParallelError.unsupported("The window has more than \(Self.layerLimit) layers.")
-        }
-        var zero = BitSet(count: costs.costs.count)
-        var classes: [Int: BitSet] = [:]
-        for (node, cost) in costs.costs.enumerated() {
-            let layers = Int(cost) / unit
-            if layers == 0 {
-                zero[node] = true
-            } else {
-                classes[layers, default: BitSet(count: costs.costs.count)][node] = true
-            }
-        }
-        self.zero = zero
-        self.classes = classes.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
-    }
-
-    /// The greatest common divisor of two numbers.
-    private static func greatestCommonDivisor(_ lhs: Int, _ rhs: Int) -> Int {
-        var (lhs, rhs) = (lhs, rhs)
-        while rhs != 0 {
-            (lhs, rhs) = (rhs, lhs % rhs)
-        }
-        return lhs
-    }
-
-}
-
 /// Remembers sets created while evaluating a layer so that they can be released together.
 private final class HandleScope {
 
@@ -155,6 +79,9 @@ private final class HandleScope {
 
 /// The result of evaluating the successors of nodes in a layer inside a window.
 struct LayerSuccessors {
+
+    /// The nodes that are left for free, whose successors are in the same layer.
+    let stay: NodeSetHandle
 
     /// The nodes whose successors all satisfy the expression in the layer they reach.
     let satisfied: NodeSetHandle
@@ -186,19 +113,16 @@ extension DataParallelEngine {
 
     /// Evaluate a quantified expression within a window of accumulated cost.
     ///
-    /// The value of the expression is found for every node and accumulated cost in the window, starting
-    /// from the last layer and working backwards. Within a layer, nodes that can be left for free form the
-    /// only cycles, so a layer is a fixpoint over those nodes with the nodes that cost something taken
-    /// from later layers. The answer is the value at the layer where the window opens.
+    /// The value of the expression is found for every node in every layer of the window, starting from
+    /// the last layer and working backwards. Within a layer, the nodes that are left without moving to
+    /// another layer form the only cycles, so a layer is a fixpoint over those nodes with the other nodes
+    /// taken from later layers. The answer is the value at the first layer, before any cost is spent.
     /// - Parameters:
     ///   - operation: The operation.
     ///   - results: The results of the earlier operations in the plan.
     /// - Returns: The nodes that satisfy the operation.
     func evaluate(_ operation: WindowedOperation, results: [NodeSetHandle?]) async throws -> NodeSetHandle {
-        guard let nodeCosts = costs[operation.window.symbol] else {
-            throw DataParallelError.unsupported("The structure has no costs for \(operation.window.symbol).")
-        }
-        let layout = try WindowLayout(window: operation.window, costs: nodeCosts)
+        let layout = try WindowLayout(window: operation.window, costs: costs)
         let scope = HandleScope()
         do {
             let result = try await evaluate(operation.kind, layout: layout, results: results, scope: scope)
@@ -225,10 +149,9 @@ extension DataParallelEngine {
             }
             return handle
         }
-        let zero = scope.track(try await backend.upload(layout.zero))
-        var classes: [(cost: Int, mask: NodeSetHandle)] = []
-        for (cost, nodes) in layout.classes {
-            classes.append((cost, scope.track(try await backend.upload(nodes))))
+        var classes: [(layers: [Int], mask: NodeSetHandle)] = []
+        for (layers, nodes) in layout.classes {
+            classes.append((layers, scope.track(try await backend.upload(nodes))))
         }
         // The operands, and the sets derived from them, that are the same in every layer.
         var inputs = WindowInputs()
@@ -244,7 +167,6 @@ extension DataParallelEngine {
         case .until(let lhs, let rhs):
             inputs.first = try operand(lhs)
             inputs.second = try operand(rhs)
-            inputs.derived = [scope.track(try await backend.and(inputs.first, zero))]
         case .weak(let lhs, let rhs):
             inputs.first = try operand(lhs)
             inputs.second = try operand(rhs)
@@ -252,36 +174,36 @@ extension DataParallelEngine {
             let notRhs = scope.track(try await backend.not(inputs.second))
             inputs.derived = [
                 scope.track(try await backend.and(notLhs, notRhs)),
-                scope.track(try await backend.and(notRhs, zero)),
+                notRhs,
                 scope.track(try await backend.and(notRhs, inputs.first)),
             ]
         }
-        // The layers that have been computed.
+        // Rows are the layers that share a position in the first dimension. A row is no longer needed once
+        // no remaining layer can leave a node into it.
+        let rowSize = layout.strides.first ?? 1
+        let reach = classes.map { $0.layers.first ?? 0 }.max() ?? 0
+        let merged = layout.dimensions.first?.maxLayer == nil
+        let last = layout.dimensions.first?.lastLayer ?? 0
         var layers: [Int: NodeSetHandle] = [:]
-        // The value of the expression once the window has opened, when the window never closes.
-        var open: NodeSetHandle?
-        if layout.maxLayer == nil {
-            open = scope.track(try await unboundedValue(kind, inputs: inputs, scope: scope))
-        }
-        let top = layout.maxLayer ?? layout.minLayer - 1
-        let reach = classes.map(\.cost).filter { $0 <= (layout.maxLayer ?? Int.max) }.max() ?? 0
-        if top >= 0 {
-            for layer in stride(from: top, through: 0, by: -1) {
-                let layerScope = HandleScope()
-                // The nodes whose successors all satisfy the expression in the layer that leaving them
-                // reaches (`satisfied`), those with a successor that does not (`violated`), and those
-                // whose successors all leave the window (`exits`).
-                var satisfied: NodeSetHandle?
-                var violated: NodeSetHandle?
-                var exits: NodeSetHandle?
-                for (cost, mask) in classes {
-                    if let last = layout.maxLayer, layer + cost > last {
-                        exits = try await combine(exits, mask, on: layerScope)
-                        continue
-                    }
-                    let reached = layer + cost >= layout.minLayer && open != nil ? open : layers[layer + cost]
-                    guard let reached else {
-                        throw DataParallelError.backend("Layer \(layer + cost) has not been computed.")
+        for index in stride(from: layout.layerCount - 1, through: 0, by: -1) {
+            let position = layout.layer(at: index)
+            let layerScope = HandleScope()
+            // The nodes that are left for free (`stay`), the nodes whose successors all satisfy the
+            // expression in the layer that leaving them reaches (`satisfied`), those with a successor that
+            // does not (`violated`), and those whose successors all leave the window (`exits`).
+            var stay: NodeSetHandle?
+            var satisfied: NodeSetHandle?
+            var violated: NodeSetHandle?
+            var exits: NodeSetHandle?
+            for (costs, mask) in classes {
+                switch layout.step(from: position, costing: costs) {
+                case .exit:
+                    exits = try await combine(exits, mask, on: layerScope)
+                case .stay:
+                    stay = try await combine(stay, mask, on: layerScope)
+                case .layer(let reachedIndex):
+                    guard let reached = layers[reachedIndex] else {
+                        throw DataParallelError.backend("Layer \(reachedIndex) has not been computed.")
                     }
                     let next = layerScope.track(try await backend.allNext(reached))
                     let notNext = layerScope.track(try await backend.not(next))
@@ -296,43 +218,41 @@ extension DataParallelEngine {
                         on: layerScope
                     )
                 }
-                let empty = layerScope.track(try await backend.constant(false))
-                let value: NodeSetHandle
-                if layer < layout.minLayer {
-                    let seeds = try await backend.or(violated ?? empty, exits ?? empty)
-                    let bad = try await backend.existsUntil(guarding: zero, reaching: seeds)
-                    value = try await backend.not(bad)
-                    await backend.release(seeds)
-                    await backend.release(bad)
-                } else {
-                    value = try await inWindow(
-                        kind,
-                        inputs: inputs,
-                        zero: zero,
-                        sets: LayerSuccessors(
-                            satisfied: satisfied ?? empty,
-                            violated: violated ?? empty,
-                            exits: exits ?? empty
-                        ),
-                        scope: layerScope
-                    )
-                }
-                await layerScope.releaseAll(on: backend)
-                layers[layer] = value
-                for stale in layers.keys where stale > layer + reach {
-                    if let handle = layers.removeValue(forKey: stale) {
-                        await backend.release(handle)
+            }
+            let empty = layerScope.track(try await backend.constant(false))
+            let sets = LayerSuccessors(
+                stay: stay ?? empty,
+                satisfied: satisfied ?? empty,
+                violated: violated ?? empty,
+                exits: exits ?? empty
+            )
+            let value: NodeSetHandle
+            if layout.isBelowWindow(position) {
+                // Before the window opens nodes are passed through, and a path that jumps over the window
+                // fails.
+                let seeds = layerScope.track(try await backend.or(sets.violated, sets.exits))
+                let bad = layerScope.track(
+                    try await backend.existsUntil(guarding: sets.stay, reaching: seeds)
+                )
+                value = try await backend.not(bad)
+            } else {
+                value = try await inWindow(kind, inputs: inputs, sets: sets, scope: layerScope)
+            }
+            await layerScope.releaseAll(on: backend)
+            layers[index] = value
+            if index.isMultiple(of: rowSize) {
+                let row = index / rowSize
+                let stale = row + reach
+                if row > 0, stale <= last, !(merged && stale == last) {
+                    for key in stale * rowSize..<(stale + 1) * rowSize {
+                        if let handle = layers.removeValue(forKey: key) {
+                            await backend.release(handle)
+                        }
                     }
                 }
             }
         }
-        let start: NodeSetHandle
-        if let first = layers[0] {
-            start = first
-            layers[0] = nil
-        } else if let open {
-            start = try await backend.or(open, open)
-        } else {
+        guard let start = layers.removeValue(forKey: 0) else {
             throw DataParallelError.backend("The window has no layers.")
         }
         for handle in layers.values {
@@ -345,14 +265,13 @@ extension DataParallelEngine {
     /// - Parameters:
     ///   - kind: The kind of expression.
     ///   - inputs: The operands of the expression.
-    ///   - zero: The nodes that can be left for free.
-    ///   - sets: The nodes whose successors all satisfy the expression in the layer they reach, the nodes
-    ///     with a successor that does not, and the nodes whose successors all leave the window.
+    ///   - sets: The nodes of the layer that are left for free, whose successors all satisfy the
+    ///     expression in the layer they reach, with a successor that does not, and whose successors all
+    ///     leave the window.
     ///   - scope: Where to track temporary sets.
     private func inWindow(
         _ kind: WindowedOperation.Kind,
         inputs: WindowInputs,
-        zero: NodeSetHandle,
         sets: LayerSuccessors,
         scope: HandleScope
     ) async throws -> NodeSetHandle {
@@ -363,49 +282,22 @@ extension DataParallelEngine {
             return try await backend.and(stays, inputs.derived[0])
         case .globally:
             let seeds = scope.track(try await backend.or(inputs.derived[0], sets.violated))
-            let bad = scope.track(try await backend.existsUntil(guarding: zero, reaching: seeds))
+            let bad = scope.track(try await backend.existsUntil(guarding: sets.stay, reaching: seeds))
             return try await backend.not(bad)
         case .finally:
             let seeds = scope.track(try await backend.or(inputs.first, sets.satisfied))
-            return try await backend.allUntil(guarding: zero, reaching: seeds)
+            return try await backend.allUntil(guarding: sets.stay, reaching: seeds)
         case .until:
+            let guarded = scope.track(try await backend.and(inputs.first, sets.stay))
             let progress = scope.track(try await backend.and(inputs.first, sets.satisfied))
             let seeds = scope.track(try await backend.or(inputs.second, progress))
-            return try await backend.allUntil(guarding: inputs.derived[0], reaching: seeds)
+            return try await backend.allUntil(guarding: guarded, reaching: seeds)
         case .weak:
-            // derived: neither operand, not the second operand and free, the first but not the second.
+            // derived: neither operand, not the second operand, the first but not the second.
+            let guarded = scope.track(try await backend.and(inputs.derived[1], sets.stay))
             let progress = scope.track(try await backend.and(inputs.derived[2], sets.violated))
             let seeds = scope.track(try await backend.or(inputs.derived[0], progress))
-            let bad = scope.track(try await backend.existsUntil(guarding: inputs.derived[1], reaching: seeds))
-            return try await backend.not(bad)
-        }
-    }
-
-    /// The nodes that satisfy a quantified expression with no upper bound on the cost.
-    ///
-    /// Every successor is inside the window, so the value does not depend on the layer and the expression
-    /// is the unconstrained one. Costs only matter before the window opens.
-    private func unboundedValue(
-        _ kind: WindowedOperation.Kind,
-        inputs: WindowInputs,
-        scope: HandleScope
-    ) async throws -> NodeSetHandle {
-        let all = scope.track(try await backend.constant(true))
-        switch kind {
-        case .next:
-            return try await backend.or(inputs.derived[0], inputs.derived[0])
-        case .globally:
-            let bad = scope.track(try await backend.existsUntil(guarding: all, reaching: inputs.derived[0]))
-            return try await backend.not(bad)
-        case .finally:
-            return try await backend.allUntil(guarding: all, reaching: inputs.first)
-        case .until:
-            return try await backend.allUntil(guarding: inputs.first, reaching: inputs.second)
-        case .weak:
-            let notRhs = scope.track(try await backend.not(inputs.second))
-            let bad = scope.track(
-                try await backend.existsUntil(guarding: notRhs, reaching: inputs.derived[0])
-            )
+            let bad = scope.track(try await backend.existsUntil(guarding: guarded, reaching: seeds))
             return try await backend.not(bad)
         }
     }
@@ -425,5 +317,3 @@ extension DataParallelEngine {
     }
 
 }
-
-// swiftlint:enable file_length

@@ -86,6 +86,22 @@ struct ConstrainedWindow: Equatable, Hashable, Codable, Sendable {
         !self.isAboveWindow && !self.isBelowWindow
     }
 
+    /// The window with every cost that has no upper bound limited to its minimum.
+    ///
+    /// Once such a cost reaches its minimum, how far it goes beyond it cannot change whether the window
+    /// has been exceeded or not yet been reached. Windows that differ only in that are equivalent, so
+    /// this is the form to use when recognising a state that has been seen before.
+    var settled: ConstrainedWindow {
+        var settledCosts = self.costs
+        for (symbol, cost) in self.costs where self.maximum(constraint: symbol) == .max {
+            let minimum = self.minimum(constraint: symbol)
+            if cost >= minimum {
+                settledCosts[symbol] = minimum
+            }
+        }
+        return ConstrainedWindow(costs: settledCosts, minimums: self.minimums, maximums: self.maximums)
+    }
+
     /// Initialise from time and energy constraints.
     init(
         cost: Cost,

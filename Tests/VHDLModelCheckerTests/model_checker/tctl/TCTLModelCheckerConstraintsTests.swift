@@ -1693,6 +1693,38 @@ struct TCTLModelCheckerConstraintsTests {
         }
     }
 
+    // MARK: Unconstrained costs in a window
+
+    /// A cost that is not constrained does not make the same state look new each time it is reached.
+    ///
+    /// The node can only loop and the loop costs energy but no time, so the time window never opens. The
+    /// energy is not constrained, so the energy accumulated by the loop has to be ignored when recognising
+    /// that the node has been visited.
+    @Test
+    func testUnconstrainedCostDoesNotPreventCycleDetection() async {
+        let node = Node(
+            type: .read,
+            currentState: a,
+            executeOnEntry: true,
+            nextState: a,
+            properties: [x: .boolean(value: true), y: .boolean(value: true)]
+        )
+        let iterator = KripkeStructureIterator(
+            structure: KripkeStructure(
+                nodes: [node],
+                edges: [node: [Edge(target: node, cost: Cost(time: .zero, energy: .tenuJ))]],
+                initialStates: [node]
+            )
+        )
+        let specification = Specification(
+            rawValue: "// spec:language VHDL\n\n{A G x = true}_{t >= 2 us}"
+        )!
+        let checker = TCTLModelChecker(store: InMemoryDataStore(), maxConcurrency: 1)
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
+    }
+
     // MARK: Negated operands inside a window
 
     /// A negated operand of a quantifier in a window is evaluated at the same node for several costs.

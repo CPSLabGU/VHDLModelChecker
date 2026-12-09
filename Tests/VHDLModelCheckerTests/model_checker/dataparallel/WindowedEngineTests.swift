@@ -29,8 +29,102 @@ private struct WindowGenerator: RandomNumberGenerator {
 
 }
 
-/// Tests the evaluation of windows of time against an explicit-state implementation and the job-based
-/// checker.
+/// Something that the explicit-state evaluation cannot do.
+private struct UnsupportedExpression: Error {}
+
+/// Evaluates expressions that are not constrained over the nodes of a structure with explicit sets.
+private final class ExplicitStates {
+
+    /// The structure.
+    let iterator: KripkeStructureIterator
+
+    /// The nodes that satisfy expressions that have already been evaluated.
+    private var cache: [TCTLParser.Expression: Set<UUID>] = [:]
+
+    /// Every node.
+    private var everything: Set<UUID> {
+        Set(iterator.nodes.keys)
+    }
+
+    /// Create the evaluator.
+    init(iterator: KripkeStructureIterator) {
+        self.iterator = iterator
+    }
+
+    /// Whether a node satisfies an expression.
+    func holds(_ expression: TCTLParser.Expression, at node: UUID) throws -> Bool {
+        try nodes(satisfying: expression).contains(node)
+    }
+
+    /// The nodes that satisfy an expression, where quantified expressions are not constrained.
+    func nodes(satisfying expression: TCTLParser.Expression) throws -> Set<UUID> {
+        if let cached = cache[expression] {
+            return cached
+        }
+        let result: Set<UUID>
+        switch expression {
+        case .language(let language):
+            result = Set(iterator.nodes.filter { (try? language.verify(node: $0.value)) != nil }.keys)
+        case .precedence(let inner):
+            result = try nodes(satisfying: inner)
+        case .not(let inner):
+            result = everything.subtracting(try nodes(satisfying: inner))
+        case .conjunction(let lhs, let rhs):
+            result = try nodes(satisfying: lhs).intersection(try nodes(satisfying: rhs))
+        case .disjunction(let lhs, let rhs):
+            result = try nodes(satisfying: lhs).union(try nodes(satisfying: rhs))
+        case .quantified(.always(let path)):
+            result = try nodes(satisfying: path)
+        default:
+            throw UnsupportedExpression()
+        }
+        cache[expression] = result
+        return result
+    }
+
+    /// The nodes whose successors are all in a set.
+    private func allSuccessors(in set: Set<UUID>) -> Set<UUID> {
+        Set(
+            iterator.nodes.keys.filter { node in
+                (iterator.edges[node] ?? []).allSatisfy { set.contains($0.destination) }
+            }
+        )
+    }
+
+    /// The nodes that satisfy a path quantified over all paths, as a fixpoint.
+    private func nodes(satisfying path: PathQuantifiedExpression) throws -> Set<UUID> {
+        func iterate(from start: Set<UUID>, _ step: (Set<UUID>) -> Set<UUID>) -> Set<UUID> {
+            var current = start
+            while true {
+                let next = step(current)
+                if next == current {
+                    return current
+                }
+                current = next
+            }
+        }
+        switch path {
+        case .next(let operand):
+            return allSuccessors(in: try nodes(satisfying: operand))
+        case .globally(let operand):
+            let set = try nodes(satisfying: operand)
+            return iterate(from: everything) { set.intersection(allSuccessors(in: $0)) }
+        case .finally(let operand):
+            let set = try nodes(satisfying: operand)
+            return iterate(from: []) { set.union(allSuccessors(in: $0)) }
+        case .until(let lhs, let rhs):
+            let (left, right) = (try nodes(satisfying: lhs), try nodes(satisfying: rhs))
+            return iterate(from: []) { right.union(left.intersection(allSuccessors(in: $0))) }
+        case .weak(let lhs, let rhs):
+            let (left, right) = (try nodes(satisfying: lhs), try nodes(satisfying: rhs))
+            return iterate(from: everything) { right.union(left.intersection(allSuccessors(in: $0))) }
+        }
+    }
+
+}
+
+/// Tests the evaluation of windows of time and energy against an explicit-state implementation and the
+/// job-based checker.
 @Suite
 struct WindowedEngineTests {
 
@@ -60,6 +154,45 @@ struct WindowedEngineTests {
 
     }
 
+    /// The kinds of cost that a window can constrain.
+    enum ConstrainedCosts: Sendable {
+
+        /// Only time.
+        case time
+
+        /// Only energy.
+        case energy
+
+        /// Both time and energy.
+        case both
+
+    }
+
+    /// The features that random requirements use.
+    struct Configuration: Sendable, CustomStringConvertible {
+
+        /// The name of the configuration.
+        let name: String
+
+        /// Whether the operands of a quantified expression can be quantified expressions.
+        let nested: Bool
+
+        /// Whether the constrained expression can be quantified over some paths.
+        let existential: Bool
+
+        /// The kinds of cost that the windows constrain.
+        let costs: [ConstrainedCosts]
+
+        /// Distinguishes the random numbers of this configuration.
+        let salt: UInt64
+
+        /// A description of the configuration.
+        var description: String {
+            name
+        }
+
+    }
+
     /// A node together with the cost accumulated since the window opened.
     private struct State: Hashable {
 
@@ -71,24 +204,26 @@ struct WindowedEngineTests {
 
     }
 
-    /// A random requirement and what it was made from.
-    private struct Requirement {
-
-        /// The requirement that is verified.
-        let expression: TCTLParser.Expression
-
-        /// Whether the constrained expression is negated in the requirement.
-        let negated: Bool
-
-        /// The constrained expression.
-        let constrained: ConstrainedExpression
-
-    }
+    /// The configurations that are checked.
+    static let configurations = [
+        Configuration(name: "time", nested: false, existential: false, costs: [.time], salt: 0),
+        Configuration(name: "nested operands", nested: true, existential: false, costs: [.time], salt: 1),
+        Configuration(name: "existential", nested: false, existential: true, costs: [.time], salt: 2),
+        Configuration(name: "energy", nested: false, existential: false, costs: [.energy], salt: 3),
+        Configuration(name: "time and energy", nested: false, existential: false, costs: [.both], salt: 4),
+        Configuration(
+            name: "everything",
+            nested: true,
+            existential: true,
+            costs: [.time, .energy, .both],
+            salt: 5
+        ),
+    ]
 
     /// The number of seeds to check.
     ///
     /// Set `CTL_FUZZ_SEEDS` to check more.
-    private static let seedCount = Int(ProcessInfo.processInfo.environment["CTL_FUZZ_SEEDS"] ?? "") ?? 300
+    private static let seedCount = Int(ProcessInfo.processInfo.environment["CTL_FUZZ_SEEDS"] ?? "") ?? 200
 
     /// The number of random structures checked per seed.
     private static let casesPerSeed = 10
@@ -97,26 +232,52 @@ struct WindowedEngineTests {
     private let names = ["x", "y"].map { VariableName(rawValue: $0)! }
 
     /// The engine agrees with an explicit-state evaluation of windows.
-    @Test(arguments: 0..<WindowedEngineTests.seedCount)
-    func engineMatchesExplicitStates(seed: Int) async throws {
-        var generator = WindowGenerator(state: UInt64(seed))
+    @Test(arguments: WindowedEngineTests.configurations, 0..<WindowedEngineTests.seedCount)
+    func engineMatchesExplicitStates(configuration: Configuration, seed: Int) async throws {
+        var generator = WindowGenerator(state: UInt64(seed) &+ (configuration.salt << 40))
         for index in 0..<Self.casesPerSeed {
             let iterator = makeStructure(&generator)
-            let random = makeRequirement(&generator)
-            let requirement = random.expression
-            let expected = try oracle(requirement: random.constrained, negated: random.negated, on: iterator)
+            let requirement = makeRequirement(&generator, configuration: configuration)
+            let expected = try oracle(requirement: requirement, on: iterator)
             let actual = try await dataParallelOutcome(of: requirement, on: iterator)
             #expect(
                 actual == expected,
-                "seed \(seed) case \(index): \(requirement.rawValue)\n\(describe(iterator))"
+                "\(configuration) seed \(seed) case \(index): \(requirement.rawValue)\n\(describe(iterator))"
             )
-            let jobs = await jobOutcome(of: requirement, on: iterator)
-            if jobs != .other {
-                #expect(
-                    jobs == expected,
-                    "job checker, seed \(seed) case \(index): \(requirement.rawValue)\n\(describe(iterator))"
-                )
+            if !jobCheckerConstrainsOperand(requirement.normalised) {
+                let jobs = await jobOutcome(of: requirement, on: iterator)
+                if jobs != .other {
+                    #expect(
+                        jobs == expected,
+                        """
+                        job checker, \(configuration) seed \(seed) case \(index): \(requirement.rawValue)
+                        \(describe(iterator))
+                        """
+                    )
+                }
             }
+        }
+    }
+
+    /// Whether the requirement has a windowed `A X` whose operand is a quantified expression.
+    ///
+    /// The job checker names the session of an `A X` after its operand, so a quantified operand carries on
+    /// in the same session and is constrained by the window as well. Every other operator evaluates a
+    /// quantified operand in a session of its own that has no window, as does the data-parallel engine, so
+    /// the job checker is not compared on these requirements.
+    private func jobCheckerConstrainsOperand(_ expression: TCTLParser.Expression) -> Bool {
+        switch expression {
+        case .precedence(let inner), .not(let inner):
+            return jobCheckerConstrainsOperand(inner)
+        case .conjunction(let lhs, let rhs), .disjunction(let lhs, let rhs):
+            return jobCheckerConstrainsOperand(lhs) || jobCheckerConstrainsOperand(rhs)
+        case .constrained(let constrained):
+            guard case .next(let operand) = constrained.expression.pathQuantifier else {
+                return false
+            }
+            return operand.historyExpression != nil
+        default:
+            return false
         }
     }
 
@@ -149,14 +310,18 @@ struct WindowedEngineTests {
     ) async throws -> Outcome {
         let table = LeafNodeTable(structure: iterator)
         let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
-        let costs = try #require(
-            NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: .timeSymbol)
-        )
+        var costs: [ConstraintSymbol: NodeCosts] = [:]
+        for symbol in [ConstraintSymbol.timeSymbol, .energySymbol] {
+            let nodeCosts = NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: symbol)
+            if let nodeCosts {
+                costs[symbol] = nodeCosts
+            }
+        }
         let engine = DataParallelEngine(
             structure: structure,
             leaves: NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes),
             backend: CPUFixpointBackend(),
-            costs: [.timeSymbol: costs]
+            costs: costs
         )
         let plan = try #require(
             FormulaPlan(expression: requirement.normalised, granularities: iterator.granularities)
@@ -164,14 +329,21 @@ struct WindowedEngineTests {
         return try await engine.failingInitialStates(plan).isEmpty ? .passed : .failed
     }
 
-    /// Create a random structure where every node has at least one successor and costs the same time to
-    /// leave along each of its edges.
+    // MARK: Random structures and requirements
+
+    /// Create a random structure where every node has at least one successor and costs the same time and
+    /// energy to leave along each of its edges.
     private func makeStructure(_ generator: inout WindowGenerator) -> KripkeStructureIterator {
         let count = Int.random(in: 2...7, using: &generator)
-        var costs = (0..<count).map { _ in [0, 0, 1, 1, 2, 3].randomElement(using: &generator)! }
-        if !costs.contains(where: { $0 > 0 }) {
-            costs[0] = 1
+        func randomCosts(_ generator: inout WindowGenerator) -> [Int] {
+            var costs = (0..<count).map { _ in [0, 0, 1, 1, 2, 3].randomElement(using: &generator)! }
+            if !costs.contains(where: { $0 > 0 }) {
+                costs[0] = 1
+            }
+            return costs
         }
+        let times = randomCosts(&generator)
+        let energies = randomCosts(&generator)
         let nodes = (0..<count)
             .map { index in
                 let state = VariableName(rawValue: "S\(index)")!
@@ -187,12 +359,12 @@ struct WindowedEngineTests {
                     properties: properties
                 )
             }
+        func quantity(_ amount: Int) -> ScientificQuantity {
+            amount == 0 ? .zero : ScientificQuantity(coefficient: UInt(amount), exponent: -6)
+        }
         var edges: [Node: [Edge]] = [:]
         for (index, node) in nodes.enumerated() {
-            let time =
-                costs[index] == 0
-                ? ScientificQuantity.zero : ScientificQuantity(coefficient: UInt(costs[index]), exponent: -6)
-            let cost = Cost(time: time, energy: .zero)
+            let cost = Cost(time: quantity(times[index]), energy: quantity(energies[index]))
             let degree = Int.random(in: 1...3, using: &generator)
             edges[node] = (0..<degree)
                 .map { _ in
@@ -208,112 +380,178 @@ struct WindowedEngineTests {
         )
     }
 
-    /// Create a random constrained requirement, optionally negated.
-    private func makeRequirement(_ generator: inout WindowGenerator) -> Requirement {
-        func operand() -> TCTLParser.Expression {
-            let name = names.randomElement(using: &generator)!.rawValue
-            let leaf = TCTLParser.Expression.language(
-                expression: LanguageExpression(rawValue: "\(name) = \(Bool.random(using: &generator))")!
-            )
-            switch Int.random(in: 0..<5, using: &generator) {
-            case 0:
-                return .not(expression: .precedence(expression: leaf))
-            case 1:
-                let other = names.randomElement(using: &generator)!.rawValue
-                return .conjunction(
-                    lhs: leaf,
-                    rhs: .language(expression: LanguageExpression(rawValue: "\(other) = true")!)
-                )
-            default:
-                return leaf
-            }
-        }
-        let path: PathQuantifiedExpression
+    /// Create an operand that is not quantified.
+    private func makeSimpleOperand(_ generator: inout WindowGenerator) -> TCTLParser.Expression {
+        let name = names.randomElement(using: &generator)!.rawValue
+        let leaf = TCTLParser.Expression.language(
+            expression: LanguageExpression(rawValue: "\(name) = \(Bool.random(using: &generator))")!
+        )
         switch Int.random(in: 0..<5, using: &generator) {
         case 0:
-            path = .next(expression: operand())
+            return .not(expression: .precedence(expression: leaf))
         case 1:
-            path = .globally(expression: operand())
-        case 2:
-            path = .finally(expression: operand())
-        case 3:
-            path = .until(lhs: operand(), rhs: operand())
+            let other = names.randomElement(using: &generator)!.rawValue
+            return .conjunction(
+                lhs: leaf,
+                rhs: .language(expression: LanguageExpression(rawValue: "\(other) = true")!)
+            )
         default:
-            path = .weak(lhs: operand(), rhs: operand())
+            return leaf
         }
-        let constrained = ConstrainedExpression(
-            expression: .always(expression: path),
-            constraints: makeConstraints(&generator)
-        )
-        let negated = Bool.random(using: &generator)
-        let expression = TCTLParser.Expression.constrained(expression: constrained)
-        return Requirement(
-            expression: negated ? .not(expression: expression) : expression,
-            negated: negated,
-            constrained: constrained
-        )
     }
 
-    /// Create random constraints on time.
-    private func makeConstraints(_ generator: inout WindowGenerator) -> [ConstrainedStatement] {
-        func time(_ amount: Int) -> Constraint {
-            .time(amount: UInt(amount), unit: .us)
+    /// Create a path expression from operands.
+    private func makePath(
+        _ generator: inout WindowGenerator,
+        operand: (inout WindowGenerator) -> TCTLParser.Expression
+    ) -> PathQuantifiedExpression {
+        switch Int.random(in: 0..<5, using: &generator) {
+        case 0:
+            return .next(expression: operand(&generator))
+        case 1:
+            return .globally(expression: operand(&generator))
+        case 2:
+            return .finally(expression: operand(&generator))
+        case 3:
+            return .until(lhs: operand(&generator), rhs: operand(&generator))
+        default:
+            return .weak(lhs: operand(&generator), rhs: operand(&generator))
         }
+    }
+
+    /// Create an operand of a windowed expression, which is quantified when the configuration allows it.
+    private func makeOperand(
+        _ generator: inout WindowGenerator,
+        configuration: Configuration
+    ) -> TCTLParser.Expression {
+        guard configuration.nested, Int.random(in: 0..<3, using: &generator) == 0 else {
+            return makeSimpleOperand(&generator)
+        }
+        let path = makePath(&generator) { makeSimpleOperand(&$0) }
+        let quantified: GloballyQuantifiedExpression =
+            configuration.existential && Bool.random(using: &generator)
+            ? .eventually(expression: path) : .always(expression: path)
+        let expression = TCTLParser.Expression.quantified(expression: quantified)
+        switch Int.random(in: 0..<3, using: &generator) {
+        case 0:
+            return .precedence(expression: expression)
+        case 1:
+            return .not(expression: .precedence(expression: expression))
+        default:
+            return expression
+        }
+    }
+
+    /// Create a random constrained requirement, optionally negated.
+    private func makeRequirement(
+        _ generator: inout WindowGenerator,
+        configuration: Configuration
+    ) -> TCTLParser.Expression {
+        let path = makePath(&generator) { makeOperand(&$0, configuration: configuration) }
+        let quantified: GloballyQuantifiedExpression =
+            configuration.existential && Bool.random(using: &generator)
+            ? .eventually(expression: path) : .always(expression: path)
+        let constrained = TCTLParser.Expression.constrained(
+            expression: ConstrainedExpression(
+                expression: quantified,
+                constraints: makeConstraints(&generator, configuration: configuration)
+            )
+        )
+        return Bool.random(using: &generator) ? .not(expression: constrained) : constrained
+    }
+
+    /// Create random constraints on one kind of cost.
+    private func makeConstraints(
+        _ generator: inout WindowGenerator,
+        constraint: (Int) -> Constraint
+    ) -> [ConstrainedStatement] {
         let low = Int.random(in: 1...4, using: &generator)
         let high = low + Int.random(in: 0...3, using: &generator)
         switch Int.random(in: 0..<8, using: &generator) {
         case 0:
-            return [.lessThan(constraint: time(low))]
+            return [.lessThan(constraint: constraint(low))]
         case 1:
-            return [.lessThanOrEqual(constraint: time(low))]
+            return [.lessThanOrEqual(constraint: constraint(low))]
         case 2:
-            return [.greaterThan(constraint: time(low))]
+            return [.greaterThan(constraint: constraint(low))]
         case 3:
-            return [.greaterThanOrEqual(constraint: time(low))]
+            return [.greaterThanOrEqual(constraint: constraint(low))]
         case 4:
-            return [.equal(constraint: time(low))]
+            return [.equal(constraint: constraint(low))]
         case 5:
-            return [.greaterThanOrEqual(constraint: time(low)), .lessThanOrEqual(constraint: time(high))]
+            return [
+                .greaterThanOrEqual(constraint: constraint(low)),
+                .lessThanOrEqual(constraint: constraint(high)),
+            ]
         case 6:
-            return [.greaterThan(constraint: time(low)), .lessThan(constraint: time(high + 1))]
+            return [.greaterThan(constraint: constraint(low)), .lessThan(constraint: constraint(high + 1))]
         default:
-            return [.lessThanOrEqual(constraint: time(high))]
+            return [.lessThanOrEqual(constraint: constraint(high))]
+        }
+    }
+
+    /// Create random constraints on the kinds of cost that a configuration constrains.
+    private func makeConstraints(
+        _ generator: inout WindowGenerator,
+        configuration: Configuration
+    ) -> [ConstrainedStatement] {
+        let time = { (amount: Int) in Constraint.time(amount: UInt(amount), unit: .us) }
+        let energy = { (amount: Int) in Constraint.energy(amount: UInt(amount), unit: .uJ) }
+        switch configuration.costs.randomElement(using: &generator)! {
+        case .time:
+            return makeConstraints(&generator, constraint: time)
+        case .energy:
+            return makeConstraints(&generator, constraint: energy)
+        case .both:
+            let times = makeConstraints(&generator, constraint: time)
+            return times + makeConstraints(&generator, constraint: energy)
         }
     }
 
     // MARK: Explicit-state oracle
 
-    /// Evaluate a requirement with the semantics of the windows written out over explicit states.
+    /// Evaluate a requirement at the initial states of a structure.
+    ///
+    /// Existential quantifiers are evaluated as the negations of universal ones, as the checker normalises
+    /// them. Quantified expressions that are not constrained are evaluated as fixpoints over the nodes, and
+    /// constrained expressions with the semantics of the windows written out over explicit states.
     private func oracle(
-        requirement constrained: ConstrainedExpression,
-        negated: Bool,
+        requirement: TCTLParser.Expression,
         on iterator: KripkeStructureIterator
     ) throws -> Outcome {
-        let minimums = try constrained.minimums(granularities: iterator.granularities)
-        let maximums = try constrained.maximums(granularities: iterator.granularities)
-        let impossible = minimums.contains { $0.value > (maximums[$0.key] ?? .max) }
-        let base = ConstrainedWindow(minimums: minimums, maximums: maximums)
-        let holds = iterator.initialStates.allSatisfy { start in
-            let result =
-                !impossible && value(of: constrained, from: State(node: start, window: base), on: iterator)
-            return result != negated
+        let normalised = requirement.normalised
+        let states = ExplicitStates(iterator: iterator)
+        let holds = try iterator.initialStates.allSatisfy {
+            try evaluate(normalised, at: $0, states: states)
         }
         return holds ? .passed : .failed
     }
 
-    /// Whether an operand holds on a node.
-    private func holds(_ expression: TCTLParser.Expression, on node: Node) -> Bool {
+    /// Evaluate a normalised expression at a node.
+    private func evaluate(
+        _ expression: TCTLParser.Expression,
+        at node: UUID,
+        states: ExplicitStates
+    ) throws -> Bool {
         switch expression {
-        case .language(let language):
-            return (try? language.verify(node: node)) != nil
         case .precedence(let inner):
-            return holds(inner, on: node)
+            return try evaluate(inner, at: node, states: states)
         case .not(let inner):
-            return !holds(inner, on: node)
+            return try !evaluate(inner, at: node, states: states)
         case .conjunction(let lhs, let rhs):
-            return holds(lhs, on: node) && holds(rhs, on: node)
+            return try evaluate(lhs, at: node, states: states) && evaluate(rhs, at: node, states: states)
+        case .disjunction(let lhs, let rhs):
+            return try evaluate(lhs, at: node, states: states) || evaluate(rhs, at: node, states: states)
+        case .constrained(let constrained):
+            let minimums = try constrained.minimums(granularities: states.iterator.granularities)
+            let maximums = try constrained.maximums(granularities: states.iterator.granularities)
+            guard !minimums.contains(where: { $0.value > (maximums[$0.key] ?? .max) }) else {
+                return false
+            }
+            let base = ConstrainedWindow(minimums: minimums, maximums: maximums)
+            return try value(of: constrained, from: State(node: node, window: base), states: states)
         default:
-            return false
+            return try states.holds(expression, at: node)
         }
     }
 
@@ -321,21 +559,39 @@ struct WindowedEngineTests {
     private func value(
         of constrained: ConstrainedExpression,
         from start: State,
-        on iterator: KripkeStructureIterator
-    ) -> Bool {
+        states: ExplicitStates
+    ) throws -> Bool {
         guard case .always(let path) = constrained.expression else {
             return false
         }
+        let iterator = states.iterator
         // Without a maximum the cost no longer matters once the window is open, so those states are merged.
         func settled(_ window: ConstrainedWindow) -> ConstrainedWindow {
-            let minimum = window.minimum(constraint: .timeSymbol)
-            guard !window.isBelowWindow, window.maximum(constraint: .timeSymbol) == .max else {
+            var costs: [ConstraintSymbol: ScientificQuantity] = [:]
+            var changed = false
+            for symbol in [ConstraintSymbol.timeSymbol, .energySymbol] {
+                let cost = window.currentCost(constraint: symbol)
+                let minimum = window.minimum(constraint: symbol)
+                if window.maximum(constraint: symbol) == .max && cost >= minimum {
+                    costs[symbol] = minimum
+                    changed = changed || cost != minimum
+                } else {
+                    costs[symbol] = cost
+                }
+            }
+            guard changed else {
                 return window
             }
             return ConstrainedWindow(
-                costs: [.timeSymbol: minimum, .energySymbol: .zero],
-                minimums: [.timeSymbol: minimum],
-                maximums: [.timeSymbol: .max]
+                costs: costs,
+                minimums: [
+                    .timeSymbol: window.minimum(constraint: .timeSymbol),
+                    .energySymbol: window.minimum(constraint: .energySymbol),
+                ],
+                maximums: [
+                    .timeSymbol: window.maximum(constraint: .timeSymbol),
+                    .energySymbol: window.maximum(constraint: .energySymbol),
+                ]
             )
         }
         // Explore every state that can be reached before the window closes.
@@ -352,8 +608,8 @@ struct WindowedEngineTests {
             successors[state] = next
             pending.append(contentsOf: next)
         }
-        func holdsAt(_ expression: TCTLParser.Expression, _ state: State) -> Bool {
-            holds(expression, on: iterator.nodes[state.node]!)
+        func holdsAt(_ expression: TCTLParser.Expression, _ state: State) throws -> Bool {
+            try states.holds(expression, at: state.node)
         }
         func inside(_ state: State) -> Bool {
             !state.window.isAboveWindow && !state.window.isBelowWindow
@@ -385,17 +641,17 @@ struct WindowedEngineTests {
                 let result: Bool
                 switch path {
                 case .next(let operand):
-                    result = !inWindow.isEmpty && inWindow.allSatisfy { holdsAt(operand, $0) }
+                    result = try !inWindow.isEmpty && inWindow.allSatisfy { try holdsAt(operand, $0) }
                 case .globally(let operand):
-                    result = holdsAt(operand, state) && all
+                    result = try holdsAt(operand, state) && all
                 case .finally(let operand):
-                    result = holdsAt(operand, state) || (!inWindow.isEmpty && leaving.isEmpty && all)
+                    result = try holdsAt(operand, state) || (!inWindow.isEmpty && leaving.isEmpty && all)
                 case .until(let lhs, let rhs):
                     result =
-                        holdsAt(rhs, state)
+                        try holdsAt(rhs, state)
                         || (!inWindow.isEmpty && holdsAt(lhs, state) && leaving.isEmpty && all)
                 case .weak(let lhs, let rhs):
-                    result = holdsAt(rhs, state) || (holdsAt(lhs, state) && all)
+                    result = try holdsAt(rhs, state) || (holdsAt(lhs, state) && all)
                 }
                 if values[state] != result {
                     values[state] = result
@@ -436,17 +692,19 @@ struct WindowedEngineTests {
     private func describe(_ iterator: KripkeStructureIterator) -> String {
         let table = LeafNodeTable(structure: iterator)
         let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
-        let costs = NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: .timeSymbol)
+        let times = NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: .timeSymbol)
+        let energies = NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: .energySymbol)
         let values = table.nodeIndexes.sorted { $0.value < $1.value }
             .map { id, index -> String in
                 let node = iterator.nodes[id]!
                 let properties = names.map { "\($0.rawValue)=\(node.properties[$0]?.rawValue ?? "?")" }
                     .joined(separator: ",")
                 let successors = Array(structure.successors(of: index))
-                let cost = costs?.costs[index] ?? 0
-                return "\(index)[\(properties)]cost \(cost)->\(successors)"
+                let time = times?.costs[index] ?? 0
+                let energy = energies?.costs[index] ?? 0
+                return "\(index)[\(properties)]time \(time) energy \(energy)->\(successors)"
             }
-        return "initial \(structure.initialStates) granularity \(String(describing: costs?.granularity)) "
+        return "initial \(structure.initialStates) granularities \(iterator.granularities) "
             + values.joined(separator: " ")
     }
 
