@@ -55,7 +55,9 @@
 
 import TCTLParser
 
-/// An operation in a ``FormulaPlan``. Operands are indexes of earlier operations in the plan.
+/// An operation in a ``FormulaPlan``.
+///
+/// Operands are indexes of earlier operations in the plan.
 enum PlanOperation: Hashable, Sendable {
 
     /// The set of nodes satisfying a language expression.
@@ -91,6 +93,20 @@ enum PlanOperation: Hashable, Sendable {
     /// `A [lhs W rhs]`: `lhs` holds until `rhs` does, or forever.
     case allWeak(Int, Int)
 
+    /// The indexes of the operations this operation depends on.
+    var operands: [Int] {
+        switch self {
+        case .leaf:
+            return []
+        case .not(let operand), .allNext(let operand), .allGlobally(let operand),
+            .allFinally(let operand):
+            return [operand]
+        case .and(let lhs, let rhs), .or(let lhs, let rhs), .implies(let lhs, let rhs),
+            .equivalence(let lhs, let rhs), .allUntil(let lhs, let rhs), .allWeak(let lhs, let rhs):
+            return [lhs, rhs]
+        }
+    }
+
 }
 
 /// A normalised TCTL expression flattened into a list of shared subformulas.
@@ -109,16 +125,6 @@ struct FormulaPlan: Sendable {
     /// The indexes of each operation.
     private var indexes: [PlanOperation: Int] = [:]
 
-    /// Create a plan.
-    /// - Parameter expression: A normalised expression.
-    /// - Returns: `nil` if the expression uses features that are not supported yet, such as constraints.
-    init?(expression: TCTLParser.Expression) {
-        guard let root = index(of: expression) else {
-            return nil
-        }
-        self.root = root
-    }
-
     /// The language expressions that the plan evaluates.
     var leaves: [LanguageExpression] {
         operations.compactMap {
@@ -127,6 +133,16 @@ struct FormulaPlan: Sendable {
             }
             return nil
         }
+    }
+
+    /// Create a plan.
+    /// - Parameter expression: A normalised expression.
+    /// - Returns: `nil` if the expression uses features that are not supported yet, such as constraints.
+    init?(expression: TCTLParser.Expression) {
+        guard let root = index(of: expression) else {
+            return nil
+        }
+        self.root = root
     }
 
     /// Add the operations of an expression.

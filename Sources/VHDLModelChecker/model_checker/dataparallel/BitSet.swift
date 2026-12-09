@@ -62,7 +62,9 @@ struct BitSet: Equatable, Sendable {
     /// The number of elements the set can hold.
     let count: Int
 
-    /// The words storing the bits. Bits at or beyond `count` are always zero.
+    /// The words storing the bits.
+    ///
+    /// Bits at or beyond `count` are always zero.
     private(set) var words: [UInt64]
 
     /// The number of elements in the set.
@@ -85,28 +87,20 @@ struct BitSet: Equatable, Sendable {
         trimTail()
     }
 
-    /// Whether an element is in the set.
-    subscript(index: Int) -> Bool {
-        get {
-            words[index >> 6] & (1 << UInt64(index & 63)) != 0
+    /// Create a set from its words.
+    /// - Parameters:
+    ///   - count: The number of elements the set can hold.
+    ///   - words: The words of the set. Bits at or beyond `count` are ignored.
+    init(count: Int, words: [UInt64]) {
+        self.count = count
+        self.words = words
+        let needed = (count + 63) / 64
+        if self.words.count < needed {
+            self.words.append(contentsOf: [UInt64](repeating: 0, count: needed - self.words.count))
+        } else if self.words.count > needed {
+            self.words.removeLast(self.words.count - needed)
         }
-        set {
-            if newValue {
-                words[index >> 6] |= 1 << UInt64(index & 63)
-            } else {
-                words[index >> 6] &= ~(1 << UInt64(index & 63))
-            }
-        }
-    }
-
-    /// The complement of the set.
-    func inverted() -> BitSet {
-        var result = self
-        for index in result.words.indices {
-            result.words[index] = ~result.words[index]
-        }
-        result.trimTail()
-        return result
+        trimTail()
     }
 
     /// The intersection of two sets of the same size.
@@ -127,6 +121,16 @@ struct BitSet: Equatable, Sendable {
         return result
     }
 
+    /// The complement of the set.
+    func inverted() -> BitSet {
+        var result = self
+        for index in result.words.indices {
+            result.words[index] = ~result.words[index]
+        }
+        result.trimTail()
+        return result
+    }
+
     /// Clear the bits beyond `count`.
     private mutating func trimTail() {
         let used = count & 63
@@ -134,6 +138,20 @@ struct BitSet: Equatable, Sendable {
             return
         }
         words[last] &= (1 << UInt64(used)) - 1
+    }
+
+    /// Whether an element is in the set.
+    subscript(index: Int) -> Bool {
+        get {
+            words[index >> 6] & (1 << UInt64(index & 63)) != 0
+        }
+        set {
+            if newValue {
+                words[index >> 6] |= 1 << UInt64(index & 63)
+            } else {
+                words[index >> 6] &= ~(1 << UInt64(index & 63))
+            }
+        }
     }
 
 }

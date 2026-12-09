@@ -66,13 +66,17 @@ struct CompactKripkeStructure: Sendable {
     /// The number of nodes.
     let nodeCount: Int
 
-    /// The index in `targets` of the first edge leaving each node. This has `nodeCount + 1` elements.
+    /// The index in `targets` of the first edge leaving each node.
+    ///
+    /// This has `nodeCount + 1` elements.
     let offsets: [UInt64]
 
     /// The destination of every edge, grouped by source node.
     let targets: [UInt32]
 
-    /// The index in `sources` of the first edge entering each node. This has `nodeCount + 1` elements.
+    /// The index in `sources` of the first edge entering each node.
+    ///
+    /// This has `nodeCount + 1` elements.
     let reverseOffsets: [UInt64]
 
     /// The source of every edge, grouped by destination node.
@@ -84,6 +88,11 @@ struct CompactKripkeStructure: Sendable {
     /// The number of edges.
     var edgeCount: Int {
         targets.count
+    }
+
+    /// Whether any node has no successors.
+    var hasDeadlock: Bool {
+        (0..<nodeCount).contains { offsets[$0] == offsets[$0 + 1] }
     }
 
     /// Create a structure from its forward edges.
@@ -125,9 +134,10 @@ struct CompactKripkeStructure: Sendable {
     init(structure: KripkeStructureIterator, nodeIndexes: [UUID: Int]) {
         var adjacency = [[UInt32]](repeating: [], count: nodeIndexes.count)
         for (id, index) in nodeIndexes {
-            adjacency[index] = (structure.edges[id] ?? []).compactMap {
-                nodeIndexes[$0.destination].map { UInt32($0) }
-            }
+            adjacency[index] = (structure.edges[id] ?? [])
+                .compactMap {
+                    nodeIndexes[$0.destination].map { UInt32($0) }
+                }
         }
         var offsets = [UInt64](repeating: 0, count: adjacency.count + 1)
         for (index, edges) in adjacency.enumerated() {

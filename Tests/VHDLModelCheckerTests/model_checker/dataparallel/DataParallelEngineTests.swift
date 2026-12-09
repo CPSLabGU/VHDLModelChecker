@@ -7,6 +7,9 @@ import VHDLParsing
 
 // swiftlint:disable missing_docs
 // swiftlint:disable force_unwrapping
+// swiftlint:disable file_length
+// swiftlint:disable type_body_length
+// swiftlint:disable function_body_length
 
 /// A deterministic random number generator.
 private struct SeededGenerator: RandomNumberGenerator {
@@ -27,7 +30,7 @@ private struct SeededGenerator: RandomNumberGenerator {
 
 /// Tests the data-parallel engine against the job-based checker.
 @Suite
-struct CTLReferenceEngineTests {
+struct DataParallelEngineTests {
 
     /// The outcome of verifying a requirement.
     enum Outcome: Equatable, CustomStringConvertible {
@@ -58,13 +61,19 @@ struct CTLReferenceEngineTests {
     /// The number of random structures checked per seed.
     private static let casesPerSeed = 10
 
-    /// The number of seeds to check. Set `CTL_FUZZ_SEEDS` to check more.
+    /// The number of seeds to check.
+    ///
+    /// Set `CTL_FUZZ_SEEDS` to check more.
     private static let seedCount = Int(ProcessInfo.processInfo.environment["CTL_FUZZ_SEEDS"] ?? "") ?? 300
 
-    /// The nesting depth of the requirements. Set `CTL_FUZZ_DEPTH` to check deeper requirements.
+    /// The nesting depth of the requirements.
+    ///
+    /// Set `CTL_FUZZ_DEPTH` to check deeper requirements.
     private static let depth = Int(ProcessInfo.processInfo.environment["CTL_FUZZ_DEPTH"] ?? "") ?? 3
 
-    /// The largest number of nodes in a structure. Set `CTL_FUZZ_NODES` to check larger structures.
+    /// The largest number of nodes in a structure.
+    ///
+    /// Set `CTL_FUZZ_NODES` to check larger structures.
     private static let maxNodes = Int(ProcessInfo.processInfo.environment["CTL_FUZZ_NODES"] ?? "") ?? 8
 
     /// The properties of the nodes.
@@ -120,20 +129,111 @@ struct CTLReferenceEngineTests {
 
     /// The engine finds deadlocks that can be reached.
     @Test
-    func deadlocksAreReported() throws {
+    func deadlocksAreReported() async throws {
         let structure = CompactKripkeStructure(offsets: [0, 1, 1], targets: [1], initialStates: [0])
         let spec = try #require(Specification(rawValue: "// spec:language VHDL\n\nA G x = true"))
         let plan = try #require(FormulaPlan(expression: spec.requirements[0].normalised))
-        let engine = CTLReferenceEngine(structure: structure, leaves: NodeLeafTruth(nodes: []))
-        #expect(throws: DataParallelError.self) {
-            try engine.satisfiedNodes(plan)
+        let engine = DataParallelEngine(
+            structure: structure,
+            leaves: NodeLeafTruth(nodes: []),
+            backend: CPUFixpointBackend()
+        )
+        await #expect(throws: DataParallelError.self) {
+            try await engine.satisfiedNodes(plan)
         }
     }
+
+    /// The engine gives the same answers when language expressions are evaluated by a kernel.
+    @Test(arguments: 0..<DataParallelEngineTests.seedCount)
+    func kernelLeavesMatchNodeLeaves(seed: Int) async throws {
+        var generator = SeededGenerator(state: UInt64(seed) &+ 1_000_003)
+        for _ in 0..<Self.casesPerSeed {
+            let iterator = makeStructure(&generator)
+            let expression = makeExpression(depth: Self.depth, &generator)
+            guard
+                let specification = Specification(
+                    rawValue: "// spec:language VHDL\n\n\(expression.rawValue)"
+                ),
+                specification.requirements.count == 1
+            else {
+                continue
+            }
+            let requirement = specification.requirements[0]
+            let expected = try naiveOutcome(of: requirement, on: iterator)
+            let actual = try await dataParallelOutcome(
+                of: requirement,
+                on: iterator,
+                backend: CPUFixpointBackend(),
+                kernelLeaves: true
+            )
+            #expect(actual == expected, "\(requirement.rawValue)\n\(describe(iterator))")
+        }
+    }
+
+    #if canImport(Metal)
+    /// The Metal backend agrees with the naive fixpoint evaluation on random structures and requirements.
+    @Test(arguments: 0..<DataParallelEngineTests.seedCount)
+    func metalBackendMatchesNaiveFixpoints(seed: Int) async throws {
+        guard let backend = MetalFixpointBackend() else {
+            return
+        }
+        var generator = SeededGenerator(state: UInt64(seed) &+ 2_000_003)
+        for _ in 0..<Self.casesPerSeed {
+            let iterator = makeStructure(&generator)
+            let expression = makeExpression(depth: Self.depth, &generator)
+            guard
+                let specification = Specification(
+                    rawValue: "// spec:language VHDL\n\n\(expression.rawValue)"
+                ),
+                specification.requirements.count == 1
+            else {
+                continue
+            }
+            let requirement = specification.requirements[0]
+            let expected = try naiveOutcome(of: requirement, on: iterator)
+            let actual = try await dataParallelOutcome(of: requirement, on: iterator, backend: backend)
+            #expect(actual == expected, "\(requirement.rawValue)\n\(describe(iterator))")
+        }
+    }
+
+    /// The Metal backend computes exactly the same set of nodes as the CPU backend.
+    @Test(arguments: 0..<DataParallelEngineTests.seedCount)
+    func metalBackendMatchesCPUBackend(seed: Int) async throws {
+        guard let metal = MetalFixpointBackend() else {
+            return
+        }
+        var generator = SeededGenerator(state: UInt64(seed) &+ 3_000_003)
+        for _ in 0..<Self.casesPerSeed {
+            let iterator = makeStructure(&generator)
+            let expression = makeExpression(depth: Self.depth, &generator)
+            guard
+                let specification = Specification(
+                    rawValue: "// spec:language VHDL\n\n\(expression.rawValue)"
+                ),
+                let plan = FormulaPlan(expression: specification.requirements[0].normalised)
+            else {
+                continue
+            }
+            let table = LeafNodeTable(structure: iterator)
+            let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
+            let leaves = NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+            let engine = DataParallelEngine(
+                structure: structure,
+                leaves: leaves,
+                backend: CPUFixpointBackend()
+            )
+            let cpu = try await engine.satisfiedNodes(plan)
+            let gpu = try await DataParallelEngine(structure: structure, leaves: leaves, backend: metal)
+                .satisfiedNodes(plan)
+            #expect(cpu == gpu, "\(specification.requirements[0].rawValue)\n\(describe(iterator))")
+        }
+    }
+    #endif
 
     /// The engine agrees with a naive fixpoint evaluation on random structures and requirements.
     ///
     /// The job-based checker is also run on every case, with and without parentheses, and must agree.
-    @Test(arguments: 0..<CTLReferenceEngineTests.seedCount)
+    @Test(arguments: 0..<DataParallelEngineTests.seedCount)
     func matchesNaiveFixpoints(seed: Int) async throws {
         var generator = SeededGenerator(state: UInt64(seed))
         var compared = 0
@@ -149,7 +249,7 @@ struct CTLReferenceEngineTests {
                 continue
             }
             let requirement = specification.requirements[0]
-            let actual = try dataParallelOutcome(of: requirement, on: iterator)
+            let actual = try await dataParallelOutcome(of: requirement, on: iterator)
             let naive = try naiveOutcome(of: requirement, on: iterator)
             compared += 1
             let description = """
@@ -170,7 +270,7 @@ struct CTLReferenceEngineTests {
             if canonicalJobs != .other {
                 #expect(
                     canonicalJobs == naive,
-                    "job checker without parentheses \(canonicalJobs) but correct result \(naive)\n\(description)"
+                    "job checker without parentheses \(canonicalJobs) but correct \(naive)\n\(description)"
                 )
             }
         }
@@ -257,7 +357,7 @@ struct CTLReferenceEngineTests {
         }
         switch expression {
         case .language(let expression):
-            let truth = try leaves.truth(of: expression)
+            let truth = leaves.evaluate(expression)
             return all.filter { truth.satisfied[$0] }
         case .precedence(let expression):
             return try nodes(expression)
@@ -313,42 +413,60 @@ struct CTLReferenceEngineTests {
     private func dataParallelOutcome(
         of requirement: TCTLParser.Expression,
         on iterator: KripkeStructureIterator
-    ) throws -> Outcome {
+    ) async throws -> Outcome {
+        try await dataParallelOutcome(of: requirement, on: iterator, backend: CPUFixpointBackend())
+    }
+
+    /// Verify a requirement using the data-parallel engine and a backend.
+    private func dataParallelOutcome<Backend: FixpointBackend>(
+        of requirement: TCTLParser.Expression,
+        on iterator: KripkeStructureIterator,
+        backend: Backend,
+        kernelLeaves: Bool = false
+    ) async throws -> Outcome {
         let table = LeafNodeTable(structure: iterator)
         let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
-        let engine = CTLReferenceEngine(
-            structure: structure,
-            leaves: NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
-        )
+        let nodeLeaves = NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+        let leaves: any LeafTruthProvider
+        if kernelLeaves {
+            let kernel = ReferenceLeafKernel()
+            try await kernel.load(table: table)
+            leaves = LeafTableTruth(table: table, kernel: kernel, fallback: nodeLeaves)
+        } else {
+            leaves = nodeLeaves
+        }
+        let engine = DataParallelEngine(structure: structure, leaves: leaves, backend: backend)
         guard let plan = FormulaPlan(expression: requirement.normalised) else {
             return .other
         }
-        return try engine.failingInitialStates(plan).isEmpty ? .passed : .failed
+        return try await engine.failingInitialStates(plan).isEmpty ? .passed : .failed
     }
 
     /// Create a random structure where every node has at least one successor.
     private func makeStructure(_ generator: inout SeededGenerator) -> KripkeStructureIterator {
         let count = Int.random(in: 2...Self.maxNodes, using: &generator)
-        let nodes = (0..<count).map { index in
-            let state = VariableName(rawValue: "S\(index)")!
-            var properties: [VariableName: SignalLiteral] = [:]
-            for name in names {
-                properties[name] = .boolean(value: Bool.random(using: &generator))
+        let nodes = (0..<count)
+            .map { index in
+                let state = VariableName(rawValue: "S\(index)")!
+                var properties: [VariableName: SignalLiteral] = [:]
+                for name in names {
+                    properties[name] = .boolean(value: Bool.random(using: &generator))
+                }
+                return Node(
+                    type: index == 0 || Bool.random(using: &generator) ? .read : .write,
+                    currentState: state,
+                    executeOnEntry: false,
+                    nextState: state,
+                    properties: properties
+                )
             }
-            return Node(
-                type: index == 0 || Bool.random(using: &generator) ? .read : .write,
-                currentState: state,
-                executeOnEntry: false,
-                nextState: state,
-                properties: properties
-            )
-        }
         var edges: [Node: [Edge]] = [:]
         for node in nodes {
             let degree = Int.random(in: 1...3, using: &generator)
-            edges[node] = (0..<degree).map { _ in
-                Edge(target: nodes[Int.random(in: 0..<count, using: &generator)], cost: .zero)
-            }
+            edges[node] = (0..<degree)
+                .map { _ in
+                    Edge(target: nodes[Int.random(in: 0..<count, using: &generator)], cost: .zero)
+                }
         }
         var initial: Set<Node> = [nodes[0]]
         if let other = nodes.dropFirst().randomElement(using: &generator), Bool.random(using: &generator) {
@@ -403,18 +521,22 @@ struct CTLReferenceEngineTests {
     private func describe(_ iterator: KripkeStructureIterator) -> String {
         let table = LeafNodeTable(structure: iterator)
         let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
-        let values = table.nodeIndexes.sorted { $0.value < $1.value }.map { id, index -> String in
-            let node = iterator.nodes[id]!
-            let properties = names.map { name -> String in
-                "\(name.rawValue)=\(node.properties[name]?.rawValue ?? "?")"
+        let values = table.nodeIndexes.sorted { $0.value < $1.value }
+            .map { id, index -> String in
+                let node = iterator.nodes[id]!
+                let properties = names.map { name -> String in
+                    "\(name.rawValue)=\(node.properties[name]?.rawValue ?? "?")"
+                }
+                let successors = Array(structure.successors(of: index))
+                return "\(index)[\(properties.joined(separator: ","))]->\(successors)"
             }
-            return
-                "\(index)[\(properties.joined(separator: ","))]->\(Array(structure.successors(of: index)))"
-        }
         return "initial \(structure.initialStates) " + values.joined(separator: " ")
     }
 
 }
 
+// swiftlint:enable function_body_length
+// swiftlint:enable type_body_length
 // swiftlint:enable force_unwrapping
 // swiftlint:enable missing_docs
+// swiftlint:enable file_length
