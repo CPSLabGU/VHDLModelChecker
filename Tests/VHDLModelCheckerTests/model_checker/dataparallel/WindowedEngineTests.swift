@@ -225,6 +225,12 @@ struct WindowedEngineTests {
     /// Set `CTL_FUZZ_SEEDS` to check more.
     private static let seedCount = Int(ProcessInfo.processInfo.environment["CTL_FUZZ_SEEDS"] ?? "") ?? 200
 
+    #if canImport(Metal)
+    /// The number of seeds to check on the GPU, which has more overhead for each set it computes.
+    private static let metalSeedCount =
+        Int(ProcessInfo.processInfo.environment["CTL_METAL_SEEDS"] ?? "") ?? 50
+    #endif
+
     /// The number of random structures checked per seed.
     private static let casesPerSeed = 10
 
@@ -284,8 +290,19 @@ struct WindowedEngineTests {
         of requirement: TCTLParser.Expression,
         on iterator: KripkeStructureIterator
     ) async throws -> Outcome {
+        let engine = makeEngine(on: iterator, backend: CPUFixpointBackend())
+        let plan = try #require(
+            FormulaPlan(expression: requirement.normalised, granularities: iterator.granularities)
+        )
+        return try await engine.failingInitialStates(plan).isEmpty ? .passed : .failed
+    }
+
+    /// Create an engine that evaluates requirements on a structure with a backend.
+    private func makeEngine<Backend: FixpointBackend>(
+        on iterator: KripkeStructureIterator,
+        backend: Backend
+    ) -> DataParallelEngine<Backend> {
         let table = LeafNodeTable(structure: iterator)
-        let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
         var costs: [ConstraintSymbol: NodeCosts] = [:]
         for symbol in [ConstraintSymbol.timeSymbol, .energySymbol] {
             let nodeCosts = NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: symbol)
@@ -293,17 +310,52 @@ struct WindowedEngineTests {
                 costs[symbol] = nodeCosts
             }
         }
-        let engine = DataParallelEngine(
-            structure: structure,
+        return DataParallelEngine(
+            structure: CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes),
             leaves: NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes),
-            backend: CPUFixpointBackend(),
+            backend: backend,
             costs: costs
         )
-        let plan = try #require(
-            FormulaPlan(expression: requirement.normalised, granularities: iterator.granularities)
-        )
-        return try await engine.failingInitialStates(plan).isEmpty ? .passed : .failed
     }
+
+    /// Check that a backend finds exactly the same nodes as the CPU backend for random requirements.
+    ///
+    /// The sets of every node are compared, not only the outcome at the initial states, so that a
+    /// difference cannot be hidden by nodes that are not reachable from them.
+    private func expectBackendMatchesCPU<Backend: FixpointBackend>(
+        _ backend: Backend,
+        configuration: Configuration,
+        seed: Int
+    ) async throws {
+        var generator = WindowGenerator(state: UInt64(seed) &+ (configuration.salt << 40) &+ 7_000_003)
+        for index in 0..<Self.casesPerSeed {
+            let iterator = makeStructure(&generator)
+            let requirement = makeRequirement(&generator, configuration: configuration)
+            let plan = try #require(
+                FormulaPlan(expression: requirement.normalised, granularities: iterator.granularities)
+            )
+            let expected = try await makeEngine(on: iterator, backend: CPUFixpointBackend())
+                .satisfiedNodes(plan)
+            let actual = try await makeEngine(on: iterator, backend: backend).satisfiedNodes(plan)
+            #expect(
+                actual == expected,
+                "\(configuration) seed \(seed) case \(index): \(requirement.rawValue)\n\(describe(iterator))"
+            )
+        }
+    }
+
+    #if canImport(Metal)
+    /// The Metal backend computes the same nodes as the CPU backend for windows of time and energy.
+    ///
+    /// Set `CTL_METAL_SEEDS` to check more.
+    @Test(arguments: WindowedEngineTests.configurations, 0..<WindowedEngineTests.metalSeedCount)
+    func metalBackendMatchesCPUBackend(configuration: Configuration, seed: Int) async throws {
+        guard let metal = MetalFixpointBackend() else {
+            return
+        }
+        try await expectBackendMatchesCPU(metal, configuration: configuration, seed: seed)
+    }
+    #endif
 
     // MARK: Random structures and requirements
 
