@@ -189,7 +189,9 @@ public struct LLFSMVerify: AsyncParsableCommand {
         }
         let structureData = try Data(contentsOf: structureURL)
         let decoder = JSONDecoder()
+        print("Loading Kripke structure...")
         let structure = try decoder.decode(KripkeStructure.self, from: structureData)
+        print("Done!")
         let modelChecker = VHDLModelChecker()
         do {
             try await modelChecker.verify(
