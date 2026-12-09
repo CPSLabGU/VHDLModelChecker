@@ -356,7 +356,8 @@ final class TCTLModelChecker<T> where T: JobStorable {
             return .aboveWindow
         }
         guard !job.isBelowWindow else {
-            return .belowWindow
+            // Jobs below the window carry no history, so a zero-cost cycle is only seen by the visited set.
+            return try await store.inCycle(job) ? .cycle : .belowWindow
         }
         guard !(try await store.inCycle(job)) else {
             return .cycle
@@ -425,7 +426,15 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 try await self.store.addJob(data: newJob)
             }
         case .cycle:
-            guard let session = job.session, let revisit = job.sessionRevisit else {
+            // A job that is not in a session may be the last step of a chain that continues in one, and its
+            // duplicate is dropped without the continuation being queued again, so the session it continues
+            // is the one that has to be checked.
+            var owner = (session: job.session, revisit: job.sessionRevisit)
+            if owner.session == nil, let continuation = job.successRevisit {
+                let continued = try await self.store.job(withId: continuation)
+                owner = (continued.session, continued.sessionRevisit)
+            }
+            guard let session = owner.session, let revisit = owner.revisit else {
                 return
             }
             try await sessionCompleted(session: session, revisit: revisit)

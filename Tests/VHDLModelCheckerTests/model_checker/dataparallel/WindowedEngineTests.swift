@@ -110,11 +110,11 @@ struct WindowedEngineTests {
                 actual == expected,
                 "seed \(seed) case \(index): \(requirement.rawValue)\n\(describe(iterator))"
             )
-            let jobs = hasZeroCostCycle(iterator) ? .other : await jobOutcome(of: requirement, on: iterator)
-            if jobs != .other && jobs != expected {
-                print(
-                    "WINDOW DISCREPANCY seed \(seed) case \(index): job checker \(jobs) but expected "
-                        + "\(expected)\n\(requirement.rawValue)\n\(describe(iterator))"
+            let jobs = await jobOutcome(of: requirement, on: iterator)
+            if jobs != .other {
+                #expect(
+                    jobs == expected,
+                    "job checker, seed \(seed) case \(index): \(requirement.rawValue)\n\(describe(iterator))"
                 )
             }
         }
@@ -217,7 +217,7 @@ struct WindowedEngineTests {
             )
             switch Int.random(in: 0..<5, using: &generator) {
             case 0:
-                return .not(expression: leaf)
+                return .not(expression: .precedence(expression: leaf))
             case 1:
                 let other = names.randomElement(using: &generator)!.rawValue
                 return .conjunction(
@@ -306,6 +306,8 @@ struct WindowedEngineTests {
         switch expression {
         case .language(let language):
             return (try? language.verify(node: node)) != nil
+        case .precedence(let inner):
+            return holds(inner, on: node)
         case .not(let inner):
             return !holds(inner, on: node)
         case .conjunction(let lhs, let rhs):
@@ -428,47 +430,6 @@ struct WindowedEngineTests {
             return false
         }
         return start.window.isBelowWindow ? (below[start] ?? false) : (values[start] ?? false)
-    }
-
-    /// Whether a cycle of nodes that cost no time exists.
-    ///
-    /// The job checker never terminates on these when the cycle is reached before a window opens, because
-    /// the jobs created below the window do not carry a history that could detect the cycle.
-    private func hasZeroCostCycle(_ iterator: KripkeStructureIterator) -> Bool {
-        let table = LeafNodeTable(structure: iterator)
-        let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
-        guard let costs = NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: .timeSymbol)
-        else {
-            return false
-        }
-        let free = (0..<table.nodeIndexes.count).filter { costs.costs[$0] == 0 }
-        var state = [Int: Int]()
-        for root in free where state[root] == nil {
-            var stack = [(node: root, successors: Array(structure.successors(of: root)), next: 0)]
-            state[root] = 1
-            while var top = stack.popLast() {
-                guard top.next < top.successors.count else {
-                    state[top.node] = 2
-                    continue
-                }
-                let successor = Int(top.successors[top.next])
-                top.next += 1
-                stack.append(top)
-                guard costs.costs[successor] == 0 else {
-                    continue
-                }
-                switch state[successor] {
-                case 1:
-                    return true
-                case nil:
-                    state[successor] = 1
-                    stack.append((successor, Array(structure.successors(of: successor)), 0))
-                default:
-                    break
-                }
-            }
-        }
-        return false
     }
 
     /// Describe a structure so that a failing case can be reproduced.

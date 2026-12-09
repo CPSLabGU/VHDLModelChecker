@@ -1610,6 +1610,149 @@ struct TCTLModelCheckerConstraintsTests {
         await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
     }
 
+    // MARK: Zero-cost cycles below a window
+
+    /// A structure where a zero-cost cycle is reachable before the window opens.
+    ///
+    /// - Parameters:
+    ///   - hasExit: Whether the cycle can leave into the window.
+    ///   - exitHolds: Whether `x` holds in the node that the cycle leaves into.
+    private func zeroCostCycleStructure(
+        hasExit: Bool = true,
+        exitHolds: Bool = true
+    ) -> KripkeStructureIterator {
+        let aNode = Node(
+            type: .read,
+            currentState: a,
+            executeOnEntry: true,
+            nextState: a,
+            properties: [x: .boolean(value: true), y: .boolean(value: false)]
+        )
+        let bNode = Node(
+            type: .write,
+            currentState: a,
+            executeOnEntry: false,
+            nextState: a,
+            properties: [x: .boolean(value: true), y: .boolean(value: true)]
+        )
+        let cNode = Node(
+            type: .read,
+            currentState: a,
+            executeOnEntry: false,
+            nextState: a,
+            properties: [x: .boolean(value: exitHolds), y: .boolean(value: false)]
+        )
+        var bEdges = [Edge(target: bNode, cost: .zero)]
+        if hasExit {
+            bEdges.append(
+                Edge(target: cNode, cost: Cost(time: ScientificQuantity(amount: 3, unit: .us), energy: .zero))
+            )
+        }
+        return KripkeStructureIterator(
+            structure: KripkeStructure(
+                nodes: [aNode, bNode, cNode],
+                edges: [
+                    aNode: [Edge(target: bNode, cost: Cost(time: .oneus, energy: .zero))],
+                    bNode: bEdges,
+                    cNode: [Edge(target: cNode, cost: Cost(time: .oneus, energy: .zero))],
+                ],
+                initialStates: [aNode]
+            )
+        )
+    }
+
+    @Test
+    func testZeroCostCycleBelowWindowPasses() async {
+        let checker = TCTLModelChecker(store: InMemoryDataStore())
+        let specification = Specification(
+            rawValue: "// spec:language VHDL\n\n{A G x = true}_{t >= 4 us}"
+        )!
+        await #expect(throws: Never.self) {
+            try await checker.check(
+                structure: self.zeroCostCycleStructure(),
+                specification: specification
+            )
+        }
+    }
+
+    @Test
+    func testZeroCostCycleBelowWindowStillChecksTheWindow() async {
+        let checker = TCTLModelChecker(store: InMemoryDataStore())
+        let specification = Specification(
+            rawValue: "// spec:language VHDL\n\n{A G x = true}_{t >= 4 us}"
+        )!
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(
+                structure: self.zeroCostCycleStructure(exitHolds: false),
+                specification: specification
+            )
+        }
+        guard case .unsatisfied = rawError as? ModelCheckerError else {
+            Issue.record("Expected unsatisfied ModelCheckerError, got \(String(describing: rawError))")
+            return
+        }
+    }
+
+    // MARK: Negated operands inside a window
+
+    /// A negated operand of a quantifier in a window is evaluated at the same node for several costs.
+    ///
+    /// The nodes cost `3 us` and `1 us` to leave, so the operand `!(x = true)` is reached at the same node
+    /// at different accumulated costs. Every path satisfies the `A U`, so its negation must fail.
+    @Test
+    func testNegatedOperandInWindowCompletesTheSession() async {
+        let n0 = Node(
+            type: .read,
+            currentState: a,
+            executeOnEntry: true,
+            nextState: a,
+            properties: [x: .boolean(value: false), y: .boolean(value: true)]
+        )
+        let n1 = Node(
+            type: .read,
+            currentState: a,
+            executeOnEntry: false,
+            nextState: a,
+            properties: [x: .boolean(value: true), y: .boolean(value: true)]
+        )
+        let threeus = Cost(time: ScientificQuantity(amount: 3, unit: .us), energy: .zero)
+        let iterator = KripkeStructureIterator(
+            structure: KripkeStructure(
+                nodes: [n0, n1],
+                edges: [
+                    n0: [Edge(target: n1, cost: threeus), Edge(target: n0, cost: threeus)],
+                    n1: [Edge(target: n0, cost: Cost(time: .oneus, energy: .zero))],
+                ],
+                initialStates: [n0, n1]
+            )
+        )
+        let specification = Specification(
+            rawValue: "// spec:language VHDL\n\n!{A x = true U !(x = true)}_{t > 4 us}"
+        )!
+        let checker = TCTLModelChecker(store: InMemoryDataStore(), maxConcurrency: 1)
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
+        guard case .unsatisfied = rawError as? ModelCheckerError else {
+            Issue.record("Expected unsatisfied ModelCheckerError, got \(String(describing: rawError))")
+            return
+        }
+    }
+
+    @Test
+    func testZeroCostCycleThatNeverReachesWindowPasses() async {
+        let checker = TCTLModelChecker(store: InMemoryDataStore())
+        let specification = Specification(
+            rawValue: "// spec:language VHDL\n\n{A F y = false}_{t >= 4 us}"
+        )!
+        await #expect(throws: Never.self) {
+            try await checker.check(
+                structure: self.zeroCostCycleStructure(hasExit: false),
+                specification: specification
+            )
+        }
+    }
+
 }
 
 // swiftlint:enable function_body_length
