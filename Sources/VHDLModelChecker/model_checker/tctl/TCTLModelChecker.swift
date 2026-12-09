@@ -149,12 +149,21 @@ final class TCTLModelChecker<T> where T: JobStorable {
     /// - Parameters:
     ///   - structure: The Kripke structure to verify.
     ///   - specification: The specification to verify `structure` against.
-    func check(structure: KripkeStructureIterator, specification: Specification) async throws {
+    ///   - requirements: The positions of the requirements to verify. Every requirement is verified when
+    ///     this is `nil`.
+    func check(
+        structure: KripkeStructureIterator,
+        specification: Specification,
+        requirements: Set<Int>? = nil
+    ) async throws {
         try await self.store.reset()
         await self.evaluator.prepare(structure: structure)
         let clock = ContinuousClock()
         let totalRequirements = specification.requirements.count
         for (index, expression) in specification.requirements.enumerated() {
+            if let requirements, !requirements.contains(index) {
+                continue
+            }
             print(
                 """
                 Verifying Requirement (\(index + 1)/\(totalRequirements)):

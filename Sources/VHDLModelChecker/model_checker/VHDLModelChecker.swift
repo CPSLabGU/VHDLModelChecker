@@ -73,12 +73,15 @@ public struct VHDLModelChecker {
     ///   - path: The path to the store if required.
     ///   - engine: The engine used to evaluate the language expressions of the specification. The GPU
     ///     engine requires Metal and falls back to the CPU when it is unavailable.
+    ///   - algorithm: The algorithm used to check the requirements. The data-parallel algorithm is faster
+    ///     on large structures and uses `engine` to choose the hardware that it runs on.
     public func verify(
         structure: KripkeStructure,
         against specification: [RequirementsSpecification],
         store: VerificationStore = .inMemory,
         path: String? = nil,
-        engine: Engine = .default
+        engine: Engine = .default,
+        algorithm: VerificationAlgorithm = .jobs
     ) async throws {
         switch store {
         case .inMemory:
@@ -96,7 +99,9 @@ public struct VHDLModelChecker {
             try await self.verify(
                 checker: TCTLModelChecker(store: InMemoryDataStore(), evaluator: evaluator, profile: profile),
                 structure: structure,
-                specification: specification
+                specification: specification,
+                algorithm: algorithm,
+                engine: engine
             )
         case .sqlite:
             throw UnrecoverableError.notSupported
@@ -116,22 +121,94 @@ public struct VHDLModelChecker {
     ///   - checker: The model checker to use.
     ///   - structure: The Kripke structure representing the VHDL LLFSM.
     ///   - specification: The requirements to verify against the VHDL LLFSM.
+    ///   - algorithm: The algorithm used to check the requirements.
+    ///   - engine: The hardware that the data-parallel algorithm runs on.
     func verify<T>(
         checker: TCTLModelChecker<T>,
         structure: KripkeStructure,
-        specification: [RequirementsSpecification]
+        specification: [RequirementsSpecification],
+        algorithm: VerificationAlgorithm = .jobs,
+        engine: Engine = .default
     ) async throws {
         let iterator = KripkeStructureIterator(structure: structure)
         let clock = ContinuousClock()
+        var verifier: DataParallelVerifier?
         let elapsedTime = try await clock.measure {
             for requirement in specification {
                 switch requirement {
                 case .tctl(let specification):
-                    try await checker.check(structure: iterator, specification: specification)
+                    guard algorithm == .dataParallel else {
+                        try await checker.check(structure: iterator, specification: specification)
+                        continue
+                    }
+                    let dataParallel = verifier ?? DataParallelVerifier(structure: iterator, engine: engine)
+                    verifier = dataParallel
+                    try await self.verify(
+                        checker: checker,
+                        structure: iterator,
+                        specification: specification,
+                        verifier: dataParallel
+                    )
                 }
             }
         }
         print("Verification completed in \(elapsedTime) (± \(clock.minimumResolution)).")
+    }
+
+    /// Verify a TCTL specification with the data-parallel algorithm.
+    ///
+    /// Requirements that the data-parallel algorithm cannot evaluate are verified with the job-based
+    /// checker. So are requirements that it finds do not hold, so that a counter example is reported in the
+    /// same way as it is when only the job-based checker is used.
+    /// - Parameters:
+    ///   - checker: The job-based checker.
+    ///   - structure: The structure to verify.
+    ///   - specification: The specification to verify.
+    ///   - verifier: The data-parallel verifier of the structure.
+    private func verify<T>(
+        checker: TCTLModelChecker<T>,
+        structure: KripkeStructureIterator,
+        specification: Specification,
+        verifier: DataParallelVerifier
+    ) async throws {
+        let clock = ContinuousClock()
+        let total = specification.requirements.count
+        var rechecked: Set<Int> = []
+        var violated: Set<Int> = []
+        for (index, requirement) in specification.requirements.enumerated() {
+            print(
+                """
+                Verifying Requirement (\(index + 1)/\(total)) on the \(verifier.backendName):
+                \(requirement.rawValue.indent(amount: 1))
+                """
+            )
+            let start = clock.now
+            switch await verifier.check(requirement) {
+            case .satisfied:
+                print("Finished Requirement \(index + 1) in \(clock.now - start).\n\n")
+            case .violated:
+                print("Requirement \(index + 1) does not hold. Finding a counter example.\n\n")
+                rechecked.insert(index)
+                violated.insert(index)
+            case .unsupported(let reason):
+                print("Requirement \(index + 1) cannot be evaluated in parallel: \(reason)\n\n")
+                rechecked.insert(index)
+            }
+        }
+        guard !rechecked.isEmpty else {
+            return
+        }
+        try await checker.check(structure: structure, specification: specification, requirements: rechecked)
+        guard !violated.isEmpty else {
+            return
+        }
+        let positions = violated.sorted().map { String($0 + 1) }.joined(separator: ", ")
+        print(
+            """
+            Warning: The data-parallel algorithm reported that requirement(s) \(positions) do not hold, but \
+            the job-based checker verified them. The result of the job-based checker has been used.
+            """
+        )
     }
 
 }

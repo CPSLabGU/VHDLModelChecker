@@ -117,6 +117,16 @@ public struct LLFSMVerify: AsyncParsableCommand {
     )
     public var store: VerificationStore = .inMemory
 
+    /// The algorithm to use for checking the requirements.
+    @Option(
+        help: """
+            The algorithm to use for checking the requirements: jobs or data-parallel. The data-parallel
+            algorithm is much faster on large structures. Requirements it cannot evaluate, and requirements
+            that do not hold, are checked again with the jobs algorithm to report a counter example.
+            """
+    )
+    public var algorithm: VerificationAlgorithm = .jobs
+
     /// The path to the database file when specifying the SQLite store via the --store option.
     @Option(
         help: """
@@ -186,7 +196,8 @@ public struct LLFSMVerify: AsyncParsableCommand {
                 structure: structure,
                 against: requirements,
                 store: self.store,
-                path: self.actualStorePath
+                path: self.actualStorePath,
+                algorithm: self.algorithm
             )
         } catch let error as ModelCheckerError {
             try handleError(error: error, structure: structure)

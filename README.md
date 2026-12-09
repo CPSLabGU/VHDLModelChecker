@@ -37,6 +37,18 @@ program within `/usr/local/`:
 install -m 0755 .build/release/llfsm-verify /usr/local/bin
 ```
 
+### Algorithms
+By default, requirements are checked by exploring the structure path by path, which reports a counter
+example when a requirement does not hold. The `--algorithm data-parallel` option instead computes the nodes
+that satisfy each requirement all at once, which is much faster on large structures. On macOS it runs on the
+GPU.
+```shell
+llfsm-verify --algorithm data-parallel structure.json requirements.tctl
+```
+Both algorithms give the same answer. A requirement that the data-parallel algorithm cannot evaluate, such
+as one with a `!=` constraint, is checked with the path-by-path algorithm instead. So is a requirement that
+does not hold, so that its counter example is reported in the usual way.
+
 ### Profiling
 Set the `VHDL_MODEL_CHECKER_PROFILE` environment variable to print where a verification spends its time
 after each requirement. The report shows the batch sizes, how long the checker spends preparing jobs,

@@ -123,6 +123,82 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
         }
     }
 
+    // MARK: Data-parallel algorithm
+
+    /// The result of verifying specifications with an algorithm.
+    private func outcome(
+        of specifications: [RequirementsSpecification],
+        algorithm: VerificationAlgorithm
+    ) async -> String {
+        do {
+            try await modelChecker.verify(
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                against: specifications,
+                algorithm: algorithm
+            )
+            return "passed"
+        } catch ModelCheckerError.unsatisfied(let branch, let expression, let base) {
+            return "unsatisfied \(branch.count) \(expression.rawValue) \(String(describing: base?.rawValue))"
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    /// Test the data-parallel algorithm passes a satisfied specification.
+    @Test
+    func verifyPassesWithDataParallelAlgorithm() async {
+        await #expect(throws: Never.self) {
+            try await modelChecker.verify(
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                against: [trueSpecification, trueSpecification],
+                algorithm: .dataParallel
+            )
+        }
+    }
+
+    /// Test the data-parallel algorithm reports the same counter example as the job-based algorithm.
+    @Test
+    func verifyUnsatisfiedWithDataParallelAlgorithmReportsCounterExample() async {
+        let error = await #expect(throws: ModelCheckerError.self) {
+            try await modelChecker.verify(
+                structure: VHDLModelCheckerTests.kripkeStructure,
+                against: [specification],
+                algorithm: .dataParallel
+            )
+        }
+        guard case .unsatisfied(let branch, _, _)? = error else {
+            Issue.record("Expected an unsatisfied error, got \(String(describing: error)).")
+            return
+        }
+        #expect(!branch.isEmpty)
+        let jobs = await outcome(of: [specification], algorithm: .jobs)
+        let dataParallel = await outcome(of: [specification], algorithm: .dataParallel)
+        #expect(jobs == dataParallel)
+    }
+
+    /// Test an unsatisfied specification throws with the data-parallel algorithm even when other
+    /// specifications are satisfied.
+    @Test
+    func verifyAnyUnsatisfiedThrowsWithDataParallelAlgorithm() async {
+        let result = await outcome(
+            of: [trueSpecification, falseSpecification, trueSpecification],
+            algorithm: .dataParallel
+        )
+        #expect(result.hasPrefix("unsatisfied"))
+    }
+
+    /// Test requirements that the data-parallel algorithm cannot evaluate are checked with jobs.
+    @Test
+    func verifyUnsupportedRequirementsFallBackToJobs() async throws {
+        let raw = "// spec:language VHDL\n\n{A G true}_{t != 5 us}\n\ntrue"
+        let unsupported = RequirementsSpecification.tctl(
+            specification: try #require(Specification(rawValue: raw))
+        )
+        let jobs = await outcome(of: [unsupported], algorithm: .jobs)
+        let dataParallel = await outcome(of: [unsupported], algorithm: .dataParallel)
+        #expect(jobs == dataParallel)
+    }
+
     /// Test the SQLite store is not supported.
     @Test
     func verifySQLiteNotSupported() async {
