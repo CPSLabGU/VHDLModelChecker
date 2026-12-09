@@ -82,6 +82,9 @@ struct DataParallelVerifier: Sendable {
     /// The name of the hardware that evaluates the requirements.
     let backendName: String
 
+    /// The name of the hardware that evaluates the language expressions of the requirements.
+    let leafBackendName: String
+
     /// The granularity of every kind of cost in the structure.
     private let granularities: [ConstraintSymbol: ScientificQuantity]
 
@@ -89,17 +92,29 @@ struct DataParallelVerifier: Sendable {
     private let failingStates: @Sendable (FormulaPlan) async throws -> [Int]
 
     /// Prepare a structure for checking.
+    ///
+    /// Language expressions are evaluated on every node by a program running on the hardware, and the sets
+    /// of nodes that satisfy them are kept so that each expression is only evaluated once. Expressions that
+    /// a program cannot decide are evaluated on the CPU.
     /// - Parameters:
     ///   - structure: The structure to check.
     ///   - engine: The hardware to evaluate the requirements on. The GPU is only used when it is available.
-    init(structure: KripkeStructureIterator, engine: Engine) {
-        var nodeIndexes: [UUID: Int] = [:]
-        nodeIndexes.reserveCapacity(structure.nodes.count)
-        for id in structure.nodes.keys {
-            nodeIndexes[id] = nodeIndexes.count
-        }
+    init(structure: KripkeStructureIterator, engine: Engine) async {
+        let table = LeafNodeTable(structure: structure)
+        let nodeIndexes = table.nodeIndexes
         let compact = CompactKripkeStructure(structure: structure, nodeIndexes: nodeIndexes)
-        let leaves = NodeLeafTruth(structure: structure, nodeIndexes: nodeIndexes)
+        let nodeLeaves = NodeLeafTruth(structure: structure, nodeIndexes: nodeIndexes)
+        let (kernel, kernelName) = Self.makeKernel(engine: engine)
+        let leaves: any LeafTruthProvider
+        if (try? await kernel.load(table: table)) != nil {
+            leaves = CachingLeafTruth(
+                base: LeafTableTruth(table: table, kernel: kernel, fallback: nodeLeaves)
+            )
+            self.leafBackendName = kernelName
+        } else {
+            leaves = CachingLeafTruth(base: nodeLeaves)
+            self.leafBackendName = "CPU"
+        }
         var costs: [ConstraintSymbol: NodeCosts] = [:]
         for symbol in [ConstraintSymbol.timeSymbol, .energySymbol] {
             if let nodeCosts = NodeCosts(structure: structure, nodeIndexes: nodeIndexes, symbol: symbol) {
@@ -133,6 +148,18 @@ struct DataParallelVerifier: Sendable {
             )
             .failingInitialStates($0)
         }
+    }
+
+    /// Create the kernel that evaluates language expressions.
+    /// - Parameter engine: The hardware that was requested.
+    /// - Returns: The kernel and the name of its hardware.
+    private static func makeKernel(engine: Engine) -> (any LeafKernel, String) {
+        #if canImport(Metal)
+        if engine == .GPU, let metal = MetalLeafKernel() {
+            return (metal, "GPU")
+        }
+        #endif
+        return (ReferenceLeafKernel(), "CPU")
     }
 
     /// Check a requirement.

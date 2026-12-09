@@ -127,6 +127,91 @@ struct LeafProgramTests {
         #expect(program.evaluate(node: index, table: table) == LeafValue.unsupported)
     }
 
+    /// Running a program on every node agrees with evaluating the expression on the CPU.
+    @Test(arguments: expressions)
+    func runningOnEveryNodeMatchesCPU(raw: String) async throws {
+        let expression = try #require(LanguageExpression(rawValue: raw))
+        let iterator = iterator
+        let table = LeafNodeTable(structure: iterator)
+        guard let program = LeafProgramCompiler(table: table).compile(expression) else {
+            return
+        }
+        let kernel = ReferenceLeafKernel()
+        try await kernel.load(table: table)
+        let count = table.nodeIndexes.count
+        let bits = try await kernel.runAll(program: program, nodeCount: count)
+        let requested = try await kernel.runAllByRequests(program: program, nodeCount: count)
+        #expect(bits.deferred == requested.deferred, "\(raw)")
+        guard !bits.deferred else {
+            return
+        }
+        #expect(bits.satisfied == requested.satisfied, "\(raw)")
+        let expected = NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes).evaluate(expression)
+        #expect(BitSet(count: count, words: bits.satisfied) == expected.satisfied, "\(raw)")
+        #expect(expected.failed.isEmpty, "\(raw)")
+    }
+
+    /// Splitting many nodes between tasks does not change which of them satisfy an expression.
+    @Test
+    func manyNodesMatchCPU() async throws {
+        let count = 150_013
+        let state = VariableName(rawValue: "A")!
+        let nodes = (0..<count)
+            .map { index in
+                Node(
+                    type: .read,
+                    currentState: state,
+                    executeOnEntry: false,
+                    nextState: state,
+                    properties: [
+                        names[0]: .boolean(value: index.isMultiple(of: 3)),
+                        names[2]: .integer(value: index),
+                    ]
+                )
+            }
+        var edges: [Node: [Edge]] = [:]
+        for (index, node) in nodes.enumerated() {
+            edges[node] = [Edge(target: nodes[(index + 1) % count], cost: .zero)]
+        }
+        let iterator = KripkeStructureIterator(
+            structure: KripkeStructure(nodes: nodes, edges: edges, initialStates: [nodes[0]])
+        )
+        let table = LeafNodeTable(structure: iterator)
+        let kernel = ReferenceLeafKernel()
+        try await kernel.load(table: table)
+        let nodeLeaves = NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+        for raw in ["b1 = true and n > 1000", "n = 149999", "not (b1 = true)"] {
+            let expression = try #require(LanguageExpression(rawValue: raw))
+            let expected = nodeLeaves.evaluate(expression)
+            let parallel = try await nodeLeaves.truth(of: expression)
+            #expect(parallel.satisfied == expected.satisfied, "\(raw)")
+            #expect(parallel.failed == expected.failed, "\(raw)")
+            let program = try #require(LeafProgramCompiler(table: table).compile(expression))
+            let bits = try await kernel.runAll(program: program, nodeCount: count)
+            #expect(!bits.deferred, "\(raw)")
+            #expect(BitSet(count: count, words: bits.satisfied) == expected.satisfied, "\(raw)")
+            #expect(expected.satisfied.population > 0, "\(raw)")
+        }
+    }
+
+    /// Each expression is only evaluated once.
+    @Test
+    func cachingEvaluatesEachExpressionOnce() async throws {
+        let iterator = iterator
+        let table = LeafNodeTable(structure: iterator)
+        let cache = CachingLeafTruth(
+            base: NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+        )
+        let first = try #require(LanguageExpression(rawValue: "b1 = true"))
+        let second = try #require(LanguageExpression(rawValue: "n > 4"))
+        let initial = try await cache.truth(of: first)
+        let repeated = try await cache.truth(of: first)
+        #expect(initial.satisfied == repeated.satisfied)
+        #expect(await cache.evaluations == 1)
+        _ = try await cache.truth(of: second)
+        #expect(await cache.evaluations == 2)
+    }
+
     /// The batch evaluator returns the same outcomes as the CPU evaluator.
     @Test(arguments: [1, 1000])
     func batchEvaluatorMatchesCPU(minimumBatchSize: Int) async throws {
@@ -202,6 +287,34 @@ struct LeafProgramTests {
         let actual = try await metal.run(code: code, requests: requests)
         #expect(!expected.isEmpty)
         #expect(actual == expected)
+    }
+
+    /// The Metal kernel finds the same nodes as the reference kernel when it runs a program on every node.
+    @Test
+    func metalKernelRunsEveryNodeLikeReference() async throws {
+        guard let metal = MetalLeafKernel() else {
+            return
+        }
+        let reference = ReferenceLeafKernel()
+        let iterator = iterator
+        let table = LeafNodeTable(structure: iterator)
+        try await metal.load(table: table)
+        try await reference.load(table: table)
+        let compiler = LeafProgramCompiler(table: table)
+        var compared = 0
+        for raw in Self.expressions {
+            let expression = try #require(LanguageExpression(rawValue: raw))
+            guard let program = compiler.compile(expression) else {
+                continue
+            }
+            let count = table.nodeIndexes.count
+            let expected = try await reference.runAll(program: program, nodeCount: count)
+            let actual = try await metal.runAll(program: program, nodeCount: count)
+            #expect(actual.satisfied == expected.satisfied, "\(raw)")
+            #expect(actual.deferred == expected.deferred, "\(raw)")
+            compared += 1
+        }
+        #expect(compared > 0)
     }
     #endif
 

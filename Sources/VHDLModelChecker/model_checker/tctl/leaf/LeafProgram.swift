@@ -671,6 +671,69 @@ protocol LeafKernel: Sendable {
     /// - Returns: The ``LeafValue`` of every request.
     func run(code: [Int32], requests: [Int32]) async throws -> [Int32]
 
+    /// Run a program on every loaded node.
+    /// - Parameters:
+    ///   - program: The program to run.
+    ///   - nodeCount: The number of loaded nodes.
+    /// - Returns: The nodes that satisfy the program, and whether any node could not be decided.
+    func runAll(program: LeafProgram, nodeCount: Int) async throws -> LeafBits
+
+}
+
+/// The result of running a program on every node.
+struct LeafBits: Sendable {
+
+    /// The words of the set of nodes that satisfy the program.
+    ///
+    /// Bit `i` of word `w` is node `64 * w + i`, and bits beyond the last node are zero.
+    var satisfied: [UInt64]
+
+    /// Whether the result could not be decided for some node, so the whole expression has to be evaluated
+    /// on the CPU.
+    var deferred: Bool
+
+}
+
+/// Add running a program on every node to every kernel.
+extension LeafKernel {
+
+    /// Run a program on every loaded node.
+    ///
+    /// This requests each node in turn. Kernels that can run a program on every node without a request
+    /// for each should provide their own implementation.
+    func runAll(program: LeafProgram, nodeCount: Int) async throws -> LeafBits {
+        try await runAllByRequests(program: program, nodeCount: nodeCount)
+    }
+
+    /// Run a program on every loaded node by requesting each node in turn.
+    func runAllByRequests(program: LeafProgram, nodeCount: Int) async throws -> LeafBits {
+        let chunkSize = 1 << 20
+        var words = [UInt64](repeating: 0, count: (nodeCount + 63) / 64)
+        for start in stride(from: 0, to: nodeCount, by: chunkSize) {
+            let end = min(start + chunkSize, nodeCount)
+            var requests: [Int32] = []
+            requests.reserveCapacity((end - start) * 3)
+            for node in start..<end {
+                requests.append(contentsOf: [0, Int32(program.instructionCount), Int32(node)])
+            }
+            let values = try await run(code: program.code, requests: requests)
+            guard values.count == end - start else {
+                return LeafBits(satisfied: [], deferred: true)
+            }
+            for (offset, value) in values.enumerated() {
+                switch value {
+                case LeafValue.satisfied:
+                    words[(start + offset) / 64] |= 1 << UInt64((start + offset) % 64)
+                case LeafValue.unsatisfied:
+                    continue
+                default:
+                    return LeafBits(satisfied: [], deferred: true)
+                }
+            }
+        }
+        return LeafBits(satisfied: words, deferred: false)
+    }
+
 }
 
 /// A kernel that runs programs on the CPU. This is the reference implementation of the GPU kernel.
@@ -702,6 +765,45 @@ actor ReferenceLeafKernel: LeafKernel {
                         table: table
                     )
             }
+    }
+
+    /// Run a program on every loaded node, spreading the nodes over the available cores.
+    func runAll(program: LeafProgram, nodeCount: Int) async throws -> LeafBits {
+        guard let table else {
+            throw ModelCheckerError.internalError
+        }
+        let wordCount = (nodeCount + 63) / 64
+        let wordsPerTask = 1 << 10
+        return await withTaskGroup(of: (first: Int, words: [UInt64], deferred: Bool).self) { group in
+            for first in stride(from: 0, to: wordCount, by: wordsPerTask) {
+                group.addTask {
+                    let last = min(first + wordsPerTask, wordCount)
+                    var words = [UInt64](repeating: 0, count: last - first)
+                    var deferred = false
+                    for word in first..<last {
+                        let start = word * 64
+                        for node in start..<min(start + 64, nodeCount) {
+                            switch program.evaluate(node: node, table: table) {
+                            case LeafValue.satisfied:
+                                words[word - first] |= 1 << UInt64(node - start)
+                            case LeafValue.unsatisfied:
+                                continue
+                            default:
+                                deferred = true
+                            }
+                        }
+                    }
+                    return (first, words, deferred)
+                }
+            }
+            var words = [UInt64](repeating: 0, count: wordCount)
+            var deferred = false
+            for await chunk in group {
+                words.replaceSubrange(chunk.first..<chunk.first + chunk.words.count, with: chunk.words)
+                deferred = deferred || chunk.deferred
+            }
+            return LeafBits(satisfied: words, deferred: deferred)
+        }
     }
 
 }

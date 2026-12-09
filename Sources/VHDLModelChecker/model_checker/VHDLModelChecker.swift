@@ -141,7 +141,12 @@ public struct VHDLModelChecker {
                         try await checker.check(structure: iterator, specification: specification)
                         continue
                     }
-                    let dataParallel = verifier ?? DataParallelVerifier(structure: iterator, engine: engine)
+                    let dataParallel: DataParallelVerifier
+                    if let verifier {
+                        dataParallel = verifier
+                    } else {
+                        dataParallel = await DataParallelVerifier(structure: iterator, engine: engine)
+                    }
                     verifier = dataParallel
                     try await self.verify(
                         checker: checker,

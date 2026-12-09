@@ -84,6 +84,23 @@ protocol LeafTruthProvider: Sendable {
 /// Evaluates language expressions on every node using the CPU implementation of the checker.
 struct NodeLeafTruth: LeafTruthProvider {
 
+    /// The truth of an expression on the nodes of some of the words of a set.
+    private struct LeafChunk: Sendable {
+
+        /// The first word of the chunk.
+        let first: Int
+
+        /// The words of the nodes that satisfy the expression.
+        let satisfied: [UInt64]
+
+        /// The words of the nodes on which the expression raises an error.
+        let failed: [UInt64]
+
+        /// The first error raised.
+        let error: UnrecoverableError?
+
+    }
+
     /// The nodes, indexed by node index.
     let nodes: [Node]
 
@@ -105,33 +122,81 @@ struct NodeLeafTruth: LeafTruthProvider {
         self.nodes = nodes.compactMap { $0 }
     }
 
-    /// Evaluate an expression on every node.
+    /// Evaluate an expression on the nodes of a range of words.
+    private static func evaluate(
+        _ expression: LanguageExpression,
+        on nodes: [Node],
+        words: Range<Int>
+    ) -> LeafChunk {
+        var satisfied = [UInt64](repeating: 0, count: words.count)
+        var failed = [UInt64](repeating: 0, count: words.count)
+        var firstError: UnrecoverableError?
+        for word in words {
+            let start = word * 64
+            for index in start..<min(start + 64, nodes.count) {
+                let bit = UInt64(1) << UInt64(index - start)
+                do {
+                    try expression.verify(node: nodes[index])
+                    satisfied[word - words.lowerBound] |= bit
+                } catch is VerificationError {
+                    continue
+                } catch let error as UnrecoverableError {
+                    failed[word - words.lowerBound] |= bit
+                    firstError = firstError ?? error
+                } catch {
+                    failed[word - words.lowerBound] |= bit
+                    firstError = firstError ?? .internalError
+                }
+            }
+        }
+        return LeafChunk(first: words.lowerBound, satisfied: satisfied, failed: failed, error: firstError)
+    }
+
+    /// Join the chunks, which must be in order, into the truth of an expression.
+    private static func combine(_ chunks: [LeafChunk], nodeCount: Int) -> LeafTruth {
+        var satisfied: [UInt64] = []
+        var failed: [UInt64] = []
+        var error: UnrecoverableError?
+        for chunk in chunks {
+            satisfied.append(contentsOf: chunk.satisfied)
+            failed.append(contentsOf: chunk.failed)
+            error = error ?? chunk.error
+        }
+        return LeafTruth(
+            satisfied: BitSet(count: nodeCount, words: satisfied),
+            failed: BitSet(count: nodeCount, words: failed),
+            error: error
+        )
+    }
+
+    /// Evaluate an expression on every node, spreading the nodes over the available cores.
     func truth(of expression: LanguageExpression) async throws -> LeafTruth {
-        evaluate(expression)
+        let wordCount = (nodes.count + 63) / 64
+        let wordsPerTask = 1 << 10
+        guard wordCount > wordsPerTask else {
+            return evaluate(expression)
+        }
+        let nodes = self.nodes
+        let chunks = await withTaskGroup(of: LeafChunk.self) { group in
+            for first in stride(from: 0, to: wordCount, by: wordsPerTask) {
+                group.addTask {
+                    Self.evaluate(expression, on: nodes, words: first..<min(first + wordsPerTask, wordCount))
+                }
+            }
+            var chunks: [LeafChunk] = []
+            for await chunk in group {
+                chunks.append(chunk)
+            }
+            return chunks
+        }
+        return Self.combine(chunks.sorted { $0.first < $1.first }, nodeCount: nodes.count)
     }
 
     /// Evaluate an expression on every node without suspending.
     func evaluate(_ expression: LanguageExpression) -> LeafTruth {
-        var truth = LeafTruth(
-            satisfied: BitSet(count: nodes.count),
-            failed: BitSet(count: nodes.count),
-            error: nil
-        )
-        for (index, node) in nodes.enumerated() {
-            do {
-                try expression.verify(node: node)
-                truth.satisfied[index] = true
-            } catch is VerificationError {
-                continue
-            } catch let error as UnrecoverableError {
-                truth.failed[index] = true
-                truth.error = truth.error ?? error
-            } catch {
-                truth.failed[index] = true
-                truth.error = truth.error ?? .internalError
-            }
-        }
-        return truth
+        let wordCount = (nodes.count + 63) / 64
+        let chunk = Self.evaluate(expression, on: nodes, words: 0..<wordCount)
+        return Self.combine([chunk], nodeCount: nodes.count)
     }
 
 }
@@ -142,9 +207,6 @@ struct NodeLeafTruth: LeafTruthProvider {
 /// Expressions that cannot be compiled, and nodes for which a program cannot decide the result (which
 /// includes every node on which the CPU evaluation would raise an error), are evaluated by `fallback`.
 struct LeafTableTruth: LeafTruthProvider {
-
-    /// The number of nodes evaluated by each kernel run.
-    private static let chunkSize = 1 << 20
 
     /// The packed nodes.
     ///
@@ -163,34 +225,15 @@ struct LeafTableTruth: LeafTruthProvider {
         guard let program = LeafProgramCompiler(table: table).compile(expression) else {
             return try await fallbackTruth(of: expression)
         }
-        var satisfied = BitSet(count: nodeCount)
-        var deferred = false
-        for start in stride(from: 0, to: nodeCount, by: Self.chunkSize) {
-            let end = min(start + Self.chunkSize, nodeCount)
-            var requests: [Int32] = []
-            requests.reserveCapacity((end - start) * 3)
-            for node in start..<end {
-                requests.append(contentsOf: [0, Int32(program.instructionCount), Int32(node)])
-            }
-            let values = try await kernel.run(code: program.code, requests: requests)
-            guard values.count == end - start else {
-                return try await fallbackTruth(of: expression)
-            }
-            for (offset, value) in values.enumerated() {
-                switch value {
-                case LeafValue.satisfied:
-                    satisfied[start + offset] = true
-                case LeafValue.unsatisfied:
-                    continue
-                default:
-                    deferred = true
-                }
-            }
-        }
-        if deferred {
+        let bits = try await kernel.runAll(program: program, nodeCount: nodeCount)
+        if bits.deferred {
             return try await fallbackTruth(of: expression)
         }
-        return LeafTruth(satisfied: satisfied, failed: BitSet(count: nodeCount), error: nil)
+        return LeafTruth(
+            satisfied: BitSet(count: nodeCount, words: bits.satisfied),
+            failed: BitSet(count: nodeCount),
+            error: nil
+        )
     }
 
     /// Evaluate an expression with the fallback provider.
