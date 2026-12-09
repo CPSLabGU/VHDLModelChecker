@@ -215,4 +215,7 @@ enum DataParallelError: Error {
     /// The backend failed to run.
     case backend(String)
 
+    /// The requirement uses a feature that the engine cannot evaluate for this structure.
+    case unsupported(String)
+
 }

@@ -70,6 +70,9 @@ struct DataParallelEngine<Backend: FixpointBackend> {
     /// The backend that computes sets of nodes.
     let backend: Backend
 
+    /// The cost of leaving every node, for each kind of cost that requirements may constrain.
+    var costs: [ConstraintSymbol: NodeCosts] = [:]
+
     /// Find the initial states that do not satisfy a plan.
     /// - Parameter plan: The plan to evaluate.
     /// - Returns: The initial states that violate the expression, which is empty when it holds.
@@ -151,6 +154,10 @@ struct DataParallelEngine<Backend: FixpointBackend> {
             return handle
         }
         switch operation {
+        case .constant(let value):
+            return try await backend.constant(value)
+        case .windowed(let windowed):
+            return try await evaluate(windowed, results: results)
         case .leaf(let expression):
             let truth = try await leaves.truth(of: expression)
             if !truth.failed.isEmpty {

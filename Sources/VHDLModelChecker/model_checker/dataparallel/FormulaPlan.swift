@@ -54,11 +54,67 @@
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
 import TCTLParser
+import VHDLKripkeStructures
+
+/// The window of accumulated cost in which a quantified expression is evaluated.
+struct PlanWindow: Hashable, Sendable {
+
+    /// The symbol of the cost, such as `t` for time.
+    let symbol: ConstraintSymbol
+
+    /// The smallest accumulated cost at which the expression is evaluated.
+    let minimum: ScientificQuantity
+
+    /// The largest accumulated cost at which the expression is evaluated.
+    ///
+    /// This is `ScientificQuantity.max` when there is no upper bound.
+    let maximum: ScientificQuantity
+
+}
+
+/// A quantified expression evaluated within a window of accumulated cost.
+///
+/// Operands are indexes of earlier operations in the plan. The operands are not themselves constrained.
+struct WindowedOperation: Hashable, Sendable {
+
+    /// The kind of quantified expression.
+    enum Kind: Hashable, Sendable {
+
+        /// `A X`.
+        case next(Int)
+
+        /// `A G`.
+        case globally(Int)
+
+        /// `A F`.
+        case finally(Int)
+
+        /// `A [lhs U rhs]`.
+        case until(Int, Int)
+
+        /// `A [lhs W rhs]`.
+        case weak(Int, Int)
+
+    }
+
+    /// The kind of quantified expression.
+    let kind: Kind
+
+    /// The window.
+    let window: PlanWindow
+
+}
 
 /// An operation in a ``FormulaPlan``.
 ///
 /// Operands are indexes of earlier operations in the plan.
 enum PlanOperation: Hashable, Sendable {
+
+    /// A set that is either empty or contains every node.
+    case constant(Bool)
+
+    /// A quantified expression evaluated within a window.
+    case windowed(WindowedOperation)
 
     /// The set of nodes satisfying a language expression.
     case leaf(LanguageExpression)
@@ -96,8 +152,15 @@ enum PlanOperation: Hashable, Sendable {
     /// The indexes of the operations this operation depends on.
     var operands: [Int] {
         switch self {
-        case .leaf:
+        case .leaf, .constant:
             return []
+        case .windowed(let operation):
+            switch operation.kind {
+            case .next(let operand), .globally(let operand), .finally(let operand):
+                return [operand]
+            case .until(let lhs, let rhs), .weak(let lhs, let rhs):
+                return [lhs, rhs]
+            }
         case .not(let operand), .allNext(let operand), .allGlobally(let operand),
             .allFinally(let operand):
             return [operand]
@@ -135,10 +198,18 @@ struct FormulaPlan: Sendable {
         }
     }
 
+    /// The granularity of every kind of cost, used to turn constraints into bounds.
+    private var granularities: [ConstraintSymbol: ScientificQuantity] = [:]
+
     /// Create a plan.
-    /// - Parameter expression: A normalised expression.
-    /// - Returns: `nil` if the expression uses features that are not supported yet, such as constraints.
-    init?(expression: TCTLParser.Expression) {
+    /// - Parameters:
+    ///   - expression: A normalised expression.
+    ///   - granularities: The granularity of every kind of cost in the structure being verified. These
+    ///     are required to evaluate constrained expressions.
+    /// - Returns: `nil` if the expression uses features that are not supported yet, such as constraints on
+    ///   more than one kind of cost or a constraint that is not equal to a value.
+    init?(expression: TCTLParser.Expression, granularities: [ConstraintSymbol: ScientificQuantity] = [:]) {
+        self.granularities = granularities
         guard let root = index(of: expression) else {
             return nil
         }
@@ -167,9 +238,62 @@ struct FormulaPlan: Sendable {
                 return nil
             }
             return index(of: path)
-        case .constrained:
+        case .constrained(let constrained):
+            return index(of: constrained)
+        }
+    }
+
+    /// Add the operations of a constrained expression.
+    private mutating func index(of constrained: ConstrainedExpression) -> Int? {
+        guard
+            case .always(let path) = constrained.expression,
+            !constrained.constraints.contains(where: { $0.isNotEqual }),
+            let minimums = try? constrained.minimums(granularities: granularities),
+            let maximums = try? constrained.maximums(granularities: granularities)
+        else {
             return nil
         }
+        let symbols = Set(minimums.keys).union(maximums.keys)
+        guard symbols.count == 1, let symbol = symbols.first else {
+            return nil
+        }
+        let window = PlanWindow(
+            symbol: symbol,
+            minimum: minimums[symbol] ?? .zero,
+            maximum: maximums[symbol] ?? .max
+        )
+        guard window.minimum <= window.maximum else {
+            return add(.constant(false))
+        }
+        let kind: WindowedOperation.Kind
+        switch path {
+        case .next(let expression):
+            guard let operand = index(of: expression) else {
+                return nil
+            }
+            kind = .next(operand)
+        case .globally(let expression):
+            guard let operand = index(of: expression) else {
+                return nil
+            }
+            kind = .globally(operand)
+        case .finally(let expression):
+            guard let operand = index(of: expression) else {
+                return nil
+            }
+            kind = .finally(operand)
+        case .until(let lhs, let rhs):
+            guard let lhs = index(of: lhs), let rhs = index(of: rhs) else {
+                return nil
+            }
+            kind = .until(lhs, rhs)
+        case .weak(let lhs, let rhs):
+            guard let lhs = index(of: lhs), let rhs = index(of: rhs) else {
+                return nil
+            }
+            kind = .weak(lhs, rhs)
+        }
+        return add(.windowed(WindowedOperation(kind: kind, window: window)))
     }
 
     /// Add the operations of a path expression that is quantified over all paths.
@@ -208,6 +332,19 @@ struct FormulaPlan: Sendable {
         operations.append(operation)
         indexes[operation] = operations.count - 1
         return operations.count - 1
+    }
+
+}
+
+/// Add a helper to constraints.
+extension ConstrainedStatement {
+
+    /// Whether the constraint is `!=`, which is not supported by the data-parallel engine.
+    fileprivate var isNotEqual: Bool {
+        if case .notEqual = self {
+            return true
+        }
+        return false
     }
 
 }
