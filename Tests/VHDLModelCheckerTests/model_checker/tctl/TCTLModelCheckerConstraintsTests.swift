@@ -1693,6 +1693,72 @@ struct TCTLModelCheckerConstraintsTests {
         }
     }
 
+    // MARK: Quantified operands in a window
+
+    /// A structure where `x` holds until two steps after the start.
+    ///
+    /// The first node costs `3 us` to leave and the second `1 us`, so only the second node is within
+    /// `3 us` of the start and the third node is outside the window.
+    private func quantifiedOperandStructure() -> KripkeStructureIterator {
+        func node(_ state: String, x: Bool) -> Node {
+            let name = VariableName(rawValue: state)!
+            return Node(
+                type: .read,
+                currentState: name,
+                executeOnEntry: false,
+                nextState: name,
+                properties: [self.x: .boolean(value: x), y: .boolean(value: true)]
+            )
+        }
+        let first = node("S0", x: true)
+        let second = node("S1", x: true)
+        let third = node("S2", x: false)
+        let threeus = Cost(time: ScientificQuantity(amount: 3, unit: .us), energy: .zero)
+        let oneus = Cost(time: .oneus, energy: .zero)
+        return KripkeStructureIterator(
+            structure: KripkeStructure(
+                nodes: [first, second, third],
+                edges: [
+                    first: [Edge(target: second, cost: threeus)],
+                    second: [Edge(target: third, cost: oneus)],
+                    third: [Edge(target: third, cost: oneus)],
+                ],
+                initialStates: [first]
+            )
+        )
+    }
+
+    /// The constraint only applies to the `A X`, so the operand is checked beyond the window.
+    ///
+    /// Every node within `3 us` of the start is followed by a node where `A G x = true` must hold. That
+    /// does not hold at the second node because the path leaves the window and reaches a node without `x`.
+    @Test
+    func testQuantifiedOperandOfNextIsNotConstrained() async {
+        let checker = TCTLModelChecker(store: InMemoryDataStore(), maxConcurrency: 1)
+        let specification = Specification(
+            rawValue: "// spec:language VHDL\n\n{A X A G x = true}_{t <= 3 us}"
+        )!
+        let rawError = await #expect(throws: (any Error).self) {
+            try await checker.check(structure: self.quantifiedOperandStructure(), specification: specification)
+        }
+        guard case .unsatisfied = rawError as? ModelCheckerError else {
+            Issue.record("Expected unsatisfied ModelCheckerError, got \(String(describing: rawError))")
+            return
+        }
+    }
+
+    /// The operand of the `A X` holds when the path stays within the property.
+    @Test
+    func testQuantifiedOperandOfNextHolds() async {
+        let checker = TCTLModelChecker(store: InMemoryDataStore(), maxConcurrency: 1)
+        let specification = Specification(
+            rawValue: "// spec:language VHDL\n\n{A X A F x = false}_{t <= 3 us}"
+        )!
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: self.quantifiedOperandStructure(), specification: specification)
+        }
+    }
+
     // MARK: Unconstrained costs in a window
 
     /// A cost that is not constrained does not make the same state look new each time it is reached.

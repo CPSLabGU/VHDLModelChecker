@@ -244,40 +244,16 @@ struct WindowedEngineTests {
                 actual == expected,
                 "\(configuration) seed \(seed) case \(index): \(requirement.rawValue)\n\(describe(iterator))"
             )
-            if !jobCheckerConstrainsOperand(requirement.normalised) {
-                let jobs = await jobOutcome(of: requirement, on: iterator)
-                if jobs != .other {
-                    #expect(
-                        jobs == expected,
-                        """
-                        job checker, \(configuration) seed \(seed) case \(index): \(requirement.rawValue)
-                        \(describe(iterator))
-                        """
-                    )
-                }
+            let jobs = await jobOutcome(of: requirement, on: iterator)
+            if jobs != .other {
+                #expect(
+                    jobs == expected,
+                    """
+                    job checker, \(configuration) seed \(seed) case \(index): \(requirement.rawValue)
+                    \(describe(iterator))
+                    """
+                )
             }
-        }
-    }
-
-    /// Whether the requirement has a windowed `A X` whose operand is a quantified expression.
-    ///
-    /// The job checker names the session of an `A X` after its operand, so a quantified operand carries on
-    /// in the same session and is constrained by the window as well. Every other operator evaluates a
-    /// quantified operand in a session of its own that has no window, as does the data-parallel engine, so
-    /// the job checker is not compared on these requirements.
-    private func jobCheckerConstrainsOperand(_ expression: TCTLParser.Expression) -> Bool {
-        switch expression {
-        case .precedence(let inner), .not(let inner):
-            return jobCheckerConstrainsOperand(inner)
-        case .conjunction(let lhs, let rhs), .disjunction(let lhs, let rhs):
-            return jobCheckerConstrainsOperand(lhs) || jobCheckerConstrainsOperand(rhs)
-        case .constrained(let constrained):
-            guard case .next(let operand) = constrained.expression.pathQuantifier else {
-                return false
-            }
-            return operand.historyExpression != nil
-        default:
-            return false
         }
     }
 

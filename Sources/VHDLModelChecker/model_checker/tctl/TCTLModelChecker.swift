@@ -368,8 +368,11 @@ final class TCTLModelChecker<T> where T: JobStorable {
         guard let node = structure.nodes[job.nodeId] else {
             throw ModelCheckerError.internalError
         }
+        // A session may be named after the expression that started it, rather than its operand, which
+        // stops that expression from starting a session again.
         if let historyExpression = job.expression.historyExpression,
-            job.historyExpression != historyExpression
+            job.historyExpression != historyExpression,
+            job.historyExpression != job.expression
         {
             return .newSession(
                 try JobData(newSessionFor: job, historyExpression: historyExpression, structure: structure)
@@ -707,12 +710,21 @@ extension JobData {
         else {
             throw ModelCheckerError.mismatchedConstraints(constraints: [])
         }
+        // The operand of a constrained `A X` that is itself quantified is not constrained by the window. The
+        // session is named after the whole expression, rather than the operand, so that the operand starts a
+        // session of its own that has no window.
+        var sessionHistory = historyExpression
+        if case .next(let operand) = jobExpression.expression.pathQuantifier,
+            operand.historyExpression != nil
+        {
+            sessionHistory = Expression.quantified(expression: jobExpression.expression)
+        }
         self.init(
             nodeId: job.nodeId,
             expression: Expression.quantified(expression: jobExpression.expression),
             history: [],
             currentBranch: [],
-            historyExpression: historyExpression,
+            historyExpression: sessionHistory,
             successRevisit: nil,
             failRevisit: job.failRevisit,
             session: UUID(),
