@@ -128,6 +128,9 @@ actor CPUFixpointBackend: FixpointBackend {
 
     /// Load the structure.
     func load(structure: CompactKripkeStructure) async throws {
+        guard self.structure?.identifier != structure.identifier else {
+            return
+        }
         self.structure = structure
         self.sets.removeAll()
     }

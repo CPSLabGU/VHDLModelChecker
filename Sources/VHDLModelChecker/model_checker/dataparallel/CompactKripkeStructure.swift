@@ -66,6 +66,9 @@ struct CompactKripkeStructure: Sendable {
     /// The number of nodes.
     let nodeCount: Int
 
+    /// Identifies this structure, so that backends can skip loading a structure they already hold.
+    let identifier = UUID()
+
     /// The index in `targets` of the first edge leaving each node.
     ///
     /// This has `nodeCount + 1` elements.

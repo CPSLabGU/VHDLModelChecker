@@ -5,6 +5,7 @@ import Testing
 
 // swiftlint:disable missing_docs
 // swiftlint:disable force_unwrapping
+// swiftlint:disable function_body_length
 
 /// A source of pseudo-random sets of nodes, standing in for language expressions on a huge structure.
 private struct SyntheticLeafTruth: LeafTruthProvider {
@@ -102,33 +103,44 @@ struct DataParallelBenchmarkTests {
             "BENCH structure: \(nodes) nodes, \(graph.edgeCount) edges, window \(window), "
                 + "built in \(buildTime)"
         )
-        let leaves = SyntheticLeafTruth(nodeCount: nodes, density: 900)
+        let leaves = CachedLeafTruth(base: SyntheticLeafTruth(nodeCount: nodes, density: 900))
+        var plans: [(String, FormulaPlan)] = []
         for requirement in Self.requirements {
             let specification = try #require(
                 Specification(rawValue: "// spec:language VHDL\n\n\(requirement)")
             )
             let plan = try #require(FormulaPlan(expression: specification.requirements[0].normalised))
+            plans.append((requirement, plan))
+            for expression in plan.leaves {
+                _ = try await leaves.truth(of: expression)
+            }
+        }
+        print("BENCH leaf sets generated on the CPU in \(await leaves.generationTime) (not timed below)")
+        let cpuEngine = DataParallelEngine(structure: graph, leaves: leaves, backend: CPUFixpointBackend())
+        #if canImport(Metal)
+        let metal = MetalFixpointBackend()
+        let metalEngine = metal.map { DataParallelEngine(structure: graph, leaves: leaves, backend: $0) }
+        if let metal {
+            let start = clock.now
+            try await metal.load(structure: graph)
+            print("BENCH metal structure uploaded in \(clock.now - start) (not timed below)")
+        }
+        #endif
+        for (requirement, plan) in plans {
             var cpuResult: BitSet?
             if nodes <= cpuLimit {
-                let engine = DataParallelEngine(
-                    structure: graph,
-                    leaves: leaves,
-                    backend: CPUFixpointBackend()
-                )
-                var elapsed = Duration.zero
                 let start = clock.now
-                cpuResult = try await engine.satisfiedNodes(plan)
-                elapsed = clock.now - start
-                print("BENCH cpu   \(requirement): \(elapsed) (\(cpuResult?.population ?? 0) nodes satisfy)")
+                let failing = try await cpuEngine.failingInitialStates(plan)
+                print("BENCH cpu   \(requirement): \(clock.now - start) (holds: \(failing.isEmpty))")
+                cpuResult = try await cpuEngine.satisfiedNodes(plan)
             }
             #if canImport(Metal)
-            if let metal = MetalFixpointBackend() {
-                let engine = DataParallelEngine(structure: graph, leaves: leaves, backend: metal)
+            if let metalEngine {
                 let start = clock.now
-                let gpuResult = try await engine.satisfiedNodes(plan)
-                let elapsed = clock.now - start
-                print("BENCH metal \(requirement): \(elapsed) (\(gpuResult.population) nodes satisfy)")
+                let failing = try await metalEngine.failingInitialStates(plan)
+                print("BENCH metal \(requirement): \(clock.now - start) (holds: \(failing.isEmpty))")
                 if let cpuResult {
+                    let gpuResult = try await metalEngine.satisfiedNodes(plan)
                     #expect(cpuResult == gpuResult, "Metal and CPU disagree on \(requirement)")
                 }
             }
@@ -138,5 +150,38 @@ struct DataParallelBenchmarkTests {
 
 }
 
+/// Generates each set once, so that benchmarks can leave the cost of creating them out of the timings.
+private actor CachedLeafTruth: LeafTruthProvider {
+
+    /// The provider that generates the sets.
+    private let base: any LeafTruthProvider
+
+    /// The sets that have already been generated.
+    private var cache: [LanguageExpression: LeafTruth] = [:]
+
+    /// The time spent generating sets.
+    private(set) var generationTime = Duration.zero
+
+    /// Create a provider.
+    init(base: any LeafTruthProvider) {
+        self.base = base
+    }
+
+    /// The set for an expression.
+    func truth(of expression: LanguageExpression) async throws -> LeafTruth {
+        if let cached = cache[expression] {
+            return cached
+        }
+        let clock = ContinuousClock()
+        let start = clock.now
+        let truth = try await base.truth(of: expression)
+        generationTime += clock.now - start
+        cache[expression] = truth
+        return truth
+    }
+
+}
+
+// swiftlint:enable function_body_length
 // swiftlint:enable force_unwrapping
 // swiftlint:enable missing_docs

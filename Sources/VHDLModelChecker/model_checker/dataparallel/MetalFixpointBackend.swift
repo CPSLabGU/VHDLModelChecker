@@ -316,6 +316,9 @@ actor MetalFixpointBackend: FixpointBackend {
     /// The loaded structure.
     private var graph: Graph?
 
+    /// The identifier of the loaded structure.
+    private var loadedIdentifier: UUID?
+
     /// The stored sets.
     private var sets: [NodeSetHandle: any MTLBuffer] = [:]
 
@@ -350,11 +353,15 @@ actor MetalFixpointBackend: FixpointBackend {
 
     /// Upload the structure to the GPU.
     func load(structure: CompactKripkeStructure) async throws {
+        guard loadedIdentifier != structure.identifier else {
+            return
+        }
         guard structure.nodeCount > 0, structure.nodeCount < Int(UInt32.max) else {
             throw DataParallelError.backend("The structure must have between 1 and 2^32 - 1 nodes.")
         }
         sets.removeAll()
         graph = nil
+        loadedIdentifier = nil
         nodeCount = structure.nodeCount
         wordCount = (structure.nodeCount + 31) / 32
         graph = Graph(
@@ -366,6 +373,7 @@ actor MetalFixpointBackend: FixpointBackend {
             counters: [try makeBuffer(length: 4), try makeBuffer(length: 4)],
             remaining: try makeBuffer(length: nodeCount * 4)
         )
+        loadedIdentifier = structure.identifier
     }
 
     /// Store a set on the GPU.
