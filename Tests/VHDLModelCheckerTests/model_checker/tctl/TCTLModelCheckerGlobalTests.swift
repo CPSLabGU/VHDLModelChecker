@@ -1183,7 +1183,7 @@ struct TCTLModelCheckerGlobalTests {
         )
         let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
-                nodes: [initial, aNode, bNode, cNode],
+                nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
                     initial: [Edge(target: aNode, cost: .zero), Edge(target: bNode, cost: .zero)],
                     aNode: [Edge(target: bNode, cost: .zero)],
@@ -2210,7 +2210,7 @@ struct TCTLModelCheckerGlobalTests {
         )
         let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
-                nodes: [initial, aNode, bNode, cNode],
+                nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
                     initial: [Edge(target: aNode, cost: .zero), Edge(target: bNode, cost: .zero)],
                     aNode: [Edge(target: bNode, cost: .zero)],
@@ -3142,7 +3142,7 @@ struct TCTLModelCheckerGlobalTests {
         )
         let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
-                nodes: [initial, aNode, bNode, cNode],
+                nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
                     initial: [Edge(target: aNode, cost: .zero), Edge(target: bNode, cost: .zero)],
                     aNode: [Edge(target: bNode, cost: .zero)],
@@ -4076,7 +4076,7 @@ struct TCTLModelCheckerGlobalTests {
         )
         let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
-                nodes: [initial, aNode, bNode, cNode],
+                nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
                     initial: [Edge(target: aNode, cost: .zero), Edge(target: bNode, cost: .zero)],
                     aNode: [Edge(target: bNode, cost: .zero)],
