@@ -56,6 +56,7 @@
 import Foundation
 import TCTLParser
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 
 /// The set of nodes satisfying a language expression.
 struct LeafTruth: Sendable {
@@ -114,10 +115,11 @@ struct NodeLeafTruth: LeafTruthProvider {
     /// - Parameters:
     ///   - structure: The structure containing the nodes.
     ///   - nodeIndexes: The index of every node.
-    init(structure: KripkeStructureIterator, nodeIndexes: [UUID: Int]) {
-        var nodes = [Node?](repeating: nil, count: nodeIndexes.count)
+    init<T>(structure: KripkeStructureIterator<T>, nodeIndexes: [UUID: Int]) async throws
+    where T: KripkeStructureStore {
+        var nodes: [Node?] = Array(repeating: nil, count: nodeIndexes.count)
         for (id, index) in nodeIndexes {
-            nodes[index] = structure.nodes[id]
+            nodes[index] = try await structure.store.node(id: id)
         }
         self.nodes = nodes.compactMap { $0 }
     }

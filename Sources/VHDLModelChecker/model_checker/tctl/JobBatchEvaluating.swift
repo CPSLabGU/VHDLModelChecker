@@ -54,6 +54,7 @@
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
 import Foundation
+import VHDLKripkeStructureStorage
 
 /// A type that evaluates batches of independent jobs.
 ///
@@ -69,7 +70,7 @@ protocol JobBatchEvaluating: Sendable {
     /// This is called once before the first batch is evaluated. Evaluators that pack the structure for a
     /// different device should do so here. The default implementation does nothing.
     /// - Parameter structure: The structure that will be verified.
-    func prepare(structure: KripkeStructureIterator) async
+    func prepare<T>(structure: KripkeStructureIterator<T>) async throws where T: KripkeStructureStore
 
     /// Evaluate a batch of requests.
     /// - Parameter requests: The requests to evaluate.
@@ -90,7 +91,7 @@ protocol JobBatchEvaluating: Sendable {
 extension JobBatchEvaluating {
 
     /// Do nothing.
-    func prepare(structure: KripkeStructureIterator) async {}
+    func prepare<T>(structure: KripkeStructureIterator<T>) async throws where T: KripkeStructureStore {}
 
     /// Do nothing.
     func resetStatistics() async {}

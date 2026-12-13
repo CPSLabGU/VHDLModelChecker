@@ -27,9 +27,6 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
 
     // swiftlint:enable implicitly_unwrapped_optional
 
-    /// The iteratore to use when verifying the specification.
-    var iterator: KripkeStructureIterator
-
     /// The model checker to use when verifying the specification.
     let modelChecker = VHDLModelChecker()
 
@@ -49,7 +46,6 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     override init() {
         // swiftlint:disable:next force_unwrapping
         specification = .tctl(specification: Specification(rawValue: specRaw)!)
-        iterator = KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
         super.init()
     }
 

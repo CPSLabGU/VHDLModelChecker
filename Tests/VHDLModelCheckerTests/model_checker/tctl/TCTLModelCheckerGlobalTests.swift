@@ -82,7 +82,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Always Global.
 
     @Test
-    func testAlwaysFutureGlobalPasses() async {
+    func testAlwaysFutureGlobalPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -105,7 +105,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -126,7 +126,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testAlwaysFutureGlobalFails() async {
+    func testAlwaysFutureGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -149,7 +149,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -174,7 +174,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Always Finally.
 
     @Test
-    func testAlwaysFutureFinallyPasses() async {
+    func testAlwaysFutureFinallyPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -197,7 +197,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -257,7 +257,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -319,7 +319,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -344,7 +344,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testAlwaysFutureFinallyFails() async {
+    func testAlwaysFutureFinallyFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -367,7 +367,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -392,7 +392,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Always Next.
 
     @Test
-    func testAlwaysFutureNextPasses() async {
+    func testAlwaysFutureNextPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -415,7 +415,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -438,7 +438,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testAlwaysNextGlobalFails() async {
+    func testAlwaysNextGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -461,7 +461,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -484,7 +484,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testAlwaysFutureNextNextPasses() async {
+    func testAlwaysFutureNextNextPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -514,7 +514,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -538,7 +538,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testAlwaysNextNextGlobalFails() async {
+    func testAlwaysNextNextGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -568,7 +568,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -594,7 +594,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Always Until.
 
     @Test
-    func testAlwaysFutureUntilPasses() async {
+    func testAlwaysFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -617,7 +617,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -640,7 +640,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testAlwaysFutureUntilFails() async {
+    func testAlwaysFutureUntilFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -663,7 +663,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -688,7 +688,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Always Weak.
 
     @Test
-    func testAlwaysFutureWeakPasses() async {
+    func testAlwaysFutureWeakPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -711,7 +711,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -734,7 +734,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testAlwaysFutureWeakFails() async {
+    func testAlwaysFutureWeakFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -757,7 +757,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -782,7 +782,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Eventually Global.
 
     @Test
-    func testEventuallyFutureGlobalPasses() async {
+    func testEventuallyFutureGlobalPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -819,7 +819,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -844,7 +844,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testEventuallyFutureGlobalFails() async {
+    func testEventuallyFutureGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -874,7 +874,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -900,7 +900,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Eventually Finally.
 
     @Test
-    func testEventuallyFutureFinallyPasses() async {
+    func testEventuallyFutureFinallyPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -937,7 +937,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -962,7 +962,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testEventuallyFutureFinallyFails() async {
+    func testEventuallyFutureFinallyFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -992,7 +992,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1018,7 +1018,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Eventually Next.
 
     @Test
-    func testEventuallyFutureNextPasses() async {
+    func testEventuallyFutureNextPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1055,7 +1055,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -1080,7 +1080,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testEventuallyFutureNextFails() async {
+    func testEventuallyFutureNextFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1117,7 +1117,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -1144,7 +1144,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Eventually Weak.
 
     @Test
-    func testEventuallyFutureWeakPasses() async {
+    func testEventuallyFutureWeakPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1181,7 +1181,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode],
                 edges: [
@@ -1206,7 +1206,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testEventuallyFutureWeakFails() async {
+    func testEventuallyFutureWeakFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1229,7 +1229,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1254,7 +1254,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Eventually Until.
 
     @Test
-    func testEventuallyFutureUntilPasses() async {
+    func testEventuallyFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1291,7 +1291,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -1316,7 +1316,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testEventuallyFutureUntilFails() async {
+    func testEventuallyFutureUntilFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1339,7 +1339,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1364,7 +1364,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Negation.
 
     @Test
-    func testNegationOnAlwaysFutureGlobalPasses() async {
+    func testNegationOnAlwaysFutureGlobalPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1387,7 +1387,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1410,7 +1410,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnAlwaysFutureGlobalFails() async {
+    func testNegationOnAlwaysFutureGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1433,7 +1433,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1456,7 +1456,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnAlwaysFutureFinallyPasses() async {
+    func testNegationOnAlwaysFutureFinallyPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1479,7 +1479,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1502,7 +1502,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnAlwaysFutureFinallyFails() async {
+    func testNegationOnAlwaysFutureFinallyFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1525,7 +1525,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1548,7 +1548,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnAlwaysFutureNextPasses() async {
+    func testNegationOnAlwaysFutureNextPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1571,7 +1571,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1594,7 +1594,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnAlwaysNextGlobalFails() async {
+    func testNegationOnAlwaysNextGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1617,7 +1617,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1640,7 +1640,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnAlwaysFutureUntilPasses() async {
+    func testNegationOnAlwaysFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1663,7 +1663,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1686,7 +1686,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnAlwaysFutureUntilFails() async {
+    func testNegationOnAlwaysFutureUntilFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1709,7 +1709,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1732,7 +1732,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnAlwaysFutureWeakPasses() async {
+    func testNegationOnAlwaysFutureWeakPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1755,7 +1755,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1778,7 +1778,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnAlwaysFutureWeakFails() async {
+    func testNegationOnAlwaysFutureWeakFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1801,7 +1801,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1823,7 +1823,7 @@ struct TCTLModelCheckerGlobalTests {
         }
     }
     @Test
-    func testNegationOnEventuallyFutureGlobalPasses() async {
+    func testNegationOnEventuallyFutureGlobalPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1860,7 +1860,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -1885,7 +1885,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnEventuallyFutureGlobalFails() async {
+    func testNegationOnEventuallyFutureGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1915,7 +1915,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1939,7 +1939,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnEventuallyFutureFinallyPasses() async {
+    func testNegationOnEventuallyFutureFinallyPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -1976,7 +1976,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -2001,7 +2001,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnEventuallyFutureFinallyFails() async {
+    func testNegationOnEventuallyFutureFinallyFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2024,7 +2024,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2047,7 +2047,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnEventuallyFutureNextPasses() async {
+    func testNegationOnEventuallyFutureNextPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2084,7 +2084,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -2109,7 +2109,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnEventuallyFutureNextFails() async {
+    func testNegationOnEventuallyFutureNextFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2146,7 +2146,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -2171,7 +2171,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnEventuallyFutureWeakPasses() async {
+    func testNegationOnEventuallyFutureWeakPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2208,7 +2208,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode],
                 edges: [
@@ -2233,7 +2233,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnEventuallyFutureWeakFails() async {
+    func testNegationOnEventuallyFutureWeakFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2256,7 +2256,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2279,7 +2279,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnEventuallyFutureUntilPasses() async {
+    func testNegationOnEventuallyFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2302,7 +2302,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode],
                 edges: [
@@ -2325,7 +2325,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testNegationOnEventuallyFutureUntilFails() async {
+    func testNegationOnEventuallyFutureUntilFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2348,7 +2348,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2373,7 +2373,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Disjunction.
 
     @Test
-    func testDisjunctionOnAlwaysFutureGlobalPasses() async {
+    func testDisjunctionOnAlwaysFutureGlobalPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2396,7 +2396,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2423,7 +2423,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureGlobalFails() async {
+    func testDisjunctionOnAlwaysFutureGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2446,7 +2446,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2469,7 +2469,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureFinallyPasses() async {
+    func testDisjunctionOnAlwaysFutureFinallyPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2492,7 +2492,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2519,7 +2519,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureFinallyFails() async {
+    func testDisjunctionOnAlwaysFutureFinallyFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2542,7 +2542,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2565,7 +2565,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureNextPasses() async {
+    func testDisjunctionOnAlwaysFutureNextPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2588,7 +2588,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2615,7 +2615,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnAlwaysNextGlobalFails() async {
+    func testDisjunctionOnAlwaysNextGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2638,7 +2638,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2661,7 +2661,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureUntilPasses() async {
+    func testDisjunctionOnAlwaysFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2684,7 +2684,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2711,7 +2711,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureUntilFails() async {
+    func testDisjunctionOnAlwaysFutureUntilFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2734,7 +2734,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2757,7 +2757,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureWeakPasses() async {
+    func testDisjunctionOnAlwaysFutureWeakPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2780,7 +2780,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2807,7 +2807,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnAlwaysFutureWeakFails() async {
+    func testDisjunctionOnAlwaysFutureWeakFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2830,7 +2830,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -2855,7 +2855,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Disjunction - Eventually.
 
     @Test
-    func testDisjunctionOnEventuallyFutureGlobalPasses() async {
+    func testDisjunctionOnEventuallyFutureGlobalPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -2892,7 +2892,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -2921,7 +2921,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureGlobalFails() async {
+    func testDisjunctionOnEventuallyFutureGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -2951,7 +2951,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -2975,7 +2975,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureFinallyPasses() async {
+    func testDisjunctionOnEventuallyFutureFinallyPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3012,7 +3012,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -3041,7 +3041,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureFinallyFails() async {
+    func testDisjunctionOnEventuallyFutureFinallyFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3078,7 +3078,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -3103,7 +3103,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureWeakPasses() async {
+    func testDisjunctionOnEventuallyFutureWeakPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3140,7 +3140,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode],
                 edges: [
@@ -3169,7 +3169,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureWeakFails() async {
+    func testDisjunctionOnEventuallyFutureWeakFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3192,7 +3192,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3215,7 +3215,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureUntilPasses() async {
+    func testDisjunctionOnEventuallyFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3238,7 +3238,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode],
                 edges: [
@@ -3265,7 +3265,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testDisjunctionOnEventuallyFutureUntilFails() async {
+    func testDisjunctionOnEventuallyFutureUntilFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3288,7 +3288,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3313,7 +3313,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Conjunction.
 
     @Test
-    func testConjunctionOnAlwaysFutureGlobalPasses() async {
+    func testConjunctionOnAlwaysFutureGlobalPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3336,7 +3336,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3359,7 +3359,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureGlobalFails() async {
+    func testConjunctionOnAlwaysFutureGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3382,7 +3382,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3409,7 +3409,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureFinallyPasses() async {
+    func testConjunctionOnAlwaysFutureFinallyPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3432,7 +3432,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3455,7 +3455,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureFinallyFails() async {
+    func testConjunctionOnAlwaysFutureFinallyFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3478,7 +3478,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3505,7 +3505,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureNextPasses() async {
+    func testConjunctionOnAlwaysFutureNextPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3528,7 +3528,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3551,7 +3551,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnAlwaysNextGlobalFails() async {
+    func testConjunctionOnAlwaysNextGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3574,7 +3574,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3601,7 +3601,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureUntilPasses() async {
+    func testConjunctionOnAlwaysFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3624,7 +3624,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3647,7 +3647,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureUntilFails() async {
+    func testConjunctionOnAlwaysFutureUntilFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3670,7 +3670,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3697,7 +3697,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureWeakPasses() async {
+    func testConjunctionOnAlwaysFutureWeakPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3720,7 +3720,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3741,7 +3741,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnAlwaysFutureWeakFails() async {
+    func testConjunctionOnAlwaysFutureWeakFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3764,7 +3764,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -3793,7 +3793,7 @@ struct TCTLModelCheckerGlobalTests {
     // MARK: Conjunction - Eventually.
 
     @Test
-    func testConjunctionOnEventuallyFutureGlobalPasses() async {
+    func testConjunctionOnEventuallyFutureGlobalPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3830,7 +3830,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -3853,7 +3853,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureGlobalFails() async {
+    func testConjunctionOnEventuallyFutureGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -3883,7 +3883,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -3911,7 +3911,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureFinallyPasses() async {
+    func testConjunctionOnEventuallyFutureFinallyPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -3948,7 +3948,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -3971,7 +3971,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureFinallyFails() async {
+    func testConjunctionOnEventuallyFutureFinallyFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -4008,7 +4008,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
@@ -4037,7 +4037,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureWeakPasses() async {
+    func testConjunctionOnEventuallyFutureWeakPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -4074,7 +4074,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode, cNode],
                 edges: [
@@ -4097,7 +4097,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureWeakFails() async {
+    func testConjunctionOnEventuallyFutureWeakFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -4120,7 +4120,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -4147,7 +4147,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureUntilPasses() async {
+    func testConjunctionOnEventuallyFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let initial = Node(
             type: .read,
@@ -4170,7 +4170,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [initial, aNode, bNode],
                 edges: [
@@ -4191,7 +4191,7 @@ struct TCTLModelCheckerGlobalTests {
     }
 
     @Test
-    func testConjunctionOnEventuallyFutureUntilFails() async {
+    func testConjunctionOnEventuallyFutureUntilFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -4214,7 +4214,7 @@ struct TCTLModelCheckerGlobalTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false), z: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [

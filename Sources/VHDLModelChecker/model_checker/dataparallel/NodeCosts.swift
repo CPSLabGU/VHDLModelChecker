@@ -55,6 +55,7 @@
 
 import Foundation
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 
 /// The cost of leaving each node of a structure for one kind of cost, such as time or energy.
 ///
@@ -84,14 +85,17 @@ struct NodeCosts: Sendable {
     ///   - nodeIndexes: The index of every node.
     ///   - symbol: The kind of cost to read.
     /// - Returns: `nil` if the structure has no such cost, or the edges of a node have different costs.
-    init?(structure: KripkeStructureIterator, nodeIndexes: [UUID: Int], symbol: ConstraintSymbol) {
+    init?<T>(structure: KripkeStructureIterator<T>, nodeIndexes: [UUID: Int], symbol: ConstraintSymbol)
+        async throws where T: KripkeStructureStore
+    {
         guard let granularity = structure.granularities[symbol] else {
             return nil
         }
         var costs = [UInt32](repeating: 0, count: nodeIndexes.count)
         for (id, index) in nodeIndexes {
             var cost: Int?
-            for edge in structure.edges[id] ?? [] {
+            let edges = try await structure.store.edges(node: id)
+            for edge in edges {
                 let quantity = symbol == .energySymbol ? edge.cost.energy : edge.cost.time
                 let units = Self.units(of: quantity, granularity: granularity)
                 guard units < Int(UInt32.max), cost == nil || cost == units else {

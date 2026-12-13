@@ -56,6 +56,7 @@
 import Foundation
 import TCTLParser
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 import VHDLParsing
 
 // swiftlint:disable file_length
@@ -168,8 +169,16 @@ struct LeafNodeTable: Sendable {
 
     /// Pack the nodes of a structure.
     /// - Parameter structure: The structure to pack.
-    init(structure: KripkeStructureIterator) {
-        let nodes = Array(structure.nodes)
+    init<T>(structure: KripkeStructureIterator<T>) async throws where T: KripkeStructureStore {
+        var nodes: [UUID: Node] = [:]
+        var cursor: StoreCursor?
+        repeat {
+            let page = try await structure.store.nodes(after: cursor, limit: 1024)
+            for view in page.items {
+                nodes[view.id] = view.node
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
         let names = Set(nodes.lazy.flatMap { $0.value.properties.keys }).sorted { $0.rawValue < $1.rawValue }
         var columns: [VariableName: Int32] = [:]
         for (index, name) in names.enumerated() {

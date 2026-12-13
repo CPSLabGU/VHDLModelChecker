@@ -57,6 +57,7 @@ import Foundation
 import TCTLParser
 import Testing
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 @testable import VHDLModelChecker
 import VHDLParsing
 
@@ -72,14 +73,14 @@ import VHDLParsing
 struct TCTLModelCheckerPrimitiveTests {
 
     /// The iterator for the kripke structure.
-    var iterator: KripkeStructureIterator
+    var iterator: KripkeStructureIterator<InMemoryStore>
 
     /// The model checker to use when verifying the specification.
     var checker: TCTLModelChecker<InMemoryDataStore>!
 
     /// Initialise the test data before every test.
-    init() {
-        self.iterator = KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
+    init() async throws {
+        self.iterator = try await KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
         // checker = TCTLModelChecker(store: try! SQLiteJobStore())
         // checker = TCTLModelChecker(store: try! SQLiteJobStore(path: FileManager.default.currentDirectoryPath + "/test.db"))
         self.checker = TCTLModelChecker(store: InMemoryDataStore())

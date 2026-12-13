@@ -55,6 +55,7 @@
 
 import Foundation
 import TCTLParser
+import VHDLKripkeStructureStorage
 
 /// Evaluates the language leaves of a batch of jobs on a ``LeafKernel`` (such as a GPU).
 ///
@@ -113,9 +114,9 @@ actor LeafJobBatchEvaluator: JobBatchEvaluating {
     }
 
     /// Pack the structure and load it into the kernel.
-    func prepare(structure: KripkeStructureIterator) async {
+    func prepare<T>(structure: KripkeStructureIterator<T>) async throws where T: KripkeStructureStore {
         programs.removeAll()
-        let table = LeafNodeTable(structure: structure)
+        let table = try await LeafNodeTable(structure: structure)
         do {
             try await kernel.load(table: table)
             self.table = table

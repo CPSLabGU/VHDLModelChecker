@@ -57,6 +57,7 @@ import Foundation
 import TCTLParser
 import VHDLArrangementStructures
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 import VHDLParsing
 
 /// A model checker for verifying VHDL LLFSMs.
@@ -130,7 +131,7 @@ public struct VHDLModelChecker {
         algorithm: VerificationAlgorithm = .jobs,
         engine: Engine = .default
     ) async throws {
-        let iterator = KripkeStructureIterator(structure: structure)
+        let iterator = try await KripkeStructureIterator(structure: structure)
         let clock = ContinuousClock()
         var verifier: DataParallelVerifier?
         let elapsedTime = try await clock.measure {
@@ -145,7 +146,7 @@ public struct VHDLModelChecker {
                     if let verifier {
                         dataParallel = verifier
                     } else {
-                        dataParallel = await DataParallelVerifier(structure: iterator, engine: engine)
+                        dataParallel = try await DataParallelVerifier(structure: iterator, engine: engine)
                     }
                     verifier = dataParallel
                     try await self.verify(
@@ -170,12 +171,12 @@ public struct VHDLModelChecker {
     ///   - structure: The structure to verify.
     ///   - specification: The specification to verify.
     ///   - verifier: The data-parallel verifier of the structure.
-    private func verify<T>(
+    private func verify<T, StoreType>(
         checker: TCTLModelChecker<T>,
-        structure: KripkeStructureIterator,
+        structure: KripkeStructureIterator<StoreType>,
         specification: Specification,
         verifier: DataParallelVerifier
-    ) async throws {
+    ) async throws where StoreType: KripkeStructureStore {
         let clock = ContinuousClock()
         let total = specification.requirements.count
         var rechecked: Set<Int> = []

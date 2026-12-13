@@ -55,54 +55,57 @@
 
 import Foundation
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 
 /// An object storing the kripke structure in-memory and providing easy access to the underlying nodes and
 /// edges through identifiers.
-struct KripkeStructureIterator: Sendable {
+actor KripkeStructureIterator<T> where T: KripkeStructureStore {
 
-    /// The nodes in the Kripke structure.
-    let nodes: [UUID: Node]
-
-    /// The edges in the Kripke structure.
-    let edges: [UUID: [NodeEdge]]
-
-    /// The initial states in the Kripke structure.
-    let initialStates: Set<UUID>
+    /// The underlying store containing the kripke structure.
+    ///
+    /// This store is not isolated since all stores should handle their own concurrency and isolation
+    /// internally.
+    nonisolated let store: T
 
     /// The lowest granularities for each constraint.
     let granularities: [ConstraintSymbol: ScientificQuantity]
 
     /// Create the iterator from the `VHDLKripkeStructures` format.
     /// - Parameter structure: The kripke structure to store.
-    init(structure: KripkeStructure) {
-        let kripkeStructureNodes = structure.nodes.lazy
-        var nodes: [UUID: Node] = [:]
-        var edges: [UUID: [NodeEdge]] = [:]
-        var ids: [Node: UUID] = [:]
-        var initialStates: Set<UUID> = []
+    /// - Parameter createStore: A closure that creates the store to use for storing the kripke structure.
+    /// - Throws: Rethrows any errors thrown by the store during reset or load.
+    /// - Warning: This initialiser resets the store before loading the new kripke structure.
+    /// - SeeAlso: ``KripkeStructureStore``, ``KripkeStructure``.
+    init(structure: KripkeStructure, createStore: () -> T) async throws {
+        let store = createStore()
+        try await store.reset()
+        try await store.load(structure: structure)
+        try await self.init(store: store)
+    }
+
+    /// Initialise the iterator from a store containing a kripke structure.
+    /// - Parameter store: The store containing the kripke structure.
+    init(store: T) async throws {
         var minEnergyExponent = Int.max
         var minTimeExponent = Int.max
-        kripkeStructureNodes.forEach {
-            let myID = ids.value($0)
-            if case .read = $0.type, structure.initialStates.contains($0) { initialStates.insert(myID) }
-            nodes[myID] = $0
-            guard let edge: [Edge] = structure.edges[$0] else {
-                fatalError("No edge found for \($0)")
+        var cursor: StoreCursor?
+        repeat {
+            let page = try await store.edges(after: cursor, limit: 1024)
+            page.items.forEach {
+                let costs = $0.edges.lazy.map(\.cost)
+                let energyCosts = costs.map(\.energy).filter { $0.coefficient != 0 }
+                let minEnergy = energyCosts.map(\.exponent).min()
+                let timeCosts = costs.map(\.time).filter { $0.coefficient != 0 }
+                let minTime = timeCosts.map(\.exponent).min()
+                if let minEnergy {
+                    minEnergyExponent = min(minEnergyExponent, minEnergy)
+                }
+                if let minTime {
+                    minTimeExponent = min(minTimeExponent, minTime)
+                }
             }
-            let newEdges = edge.map {
-                NodeEdge(cost: $0.cost, destination: ids.value($0.target))
-            }
-            let costs = newEdges.map(\.cost)
-            let timeCosts = costs.map(\.time).filter { $0.coefficient != 0 }
-            let energyCosts = costs.map(\.energy).filter { $0.coefficient != 0 }
-            minEnergyExponent = energyCosts.map(\.exponent).min() ?? minEnergyExponent
-            minTimeExponent = timeCosts.map(\.exponent).min() ?? minTimeExponent
-            guard let currentEdges: [NodeEdge] = edges[myID] else {
-                edges[myID] = newEdges
-                return
-            }
-            edges[myID] = currentEdges + newEdges
-        }
+            cursor = page.nextCursor
+        } while cursor != nil
         let timeGranularity =
             minTimeExponent != .max
             ? ScientificQuantity(coefficient: 5, exponent: minTimeExponent - 2) : .zero
@@ -112,49 +115,19 @@ struct KripkeStructureIterator: Sendable {
         let granularities: [ConstraintSymbol: ScientificQuantity] = [
             "t": timeGranularity, "E": energyGranularity,
         ]
-        self.init(
-            nodes: nodes,
-            edges: edges,
-            initialStates: initialStates,
-            granularities: granularities
-        )
-    }
-
-    /// Initialise the iterator from it's stored properties.
-    /// - Parameters:
-    ///     - nodes: The nodes in the Kripke structure.
-    ///     - edges: The edges in the Kripke structure.
-    ///     - initialStates: The initial states in the Kripke structure.
-    init(
-        nodes: [UUID: Node],
-        edges: [UUID: [NodeEdge]],
-        initialStates: Set<UUID>,
-        granularities: [ConstraintSymbol: ScientificQuantity]
-    ) {
-        self.nodes = nodes
-        self.edges = edges
-        self.initialStates = initialStates
+        self.store = store
         self.granularities = granularities
     }
 
 }
 
-/// Add `value` function.
-extension Dictionary where Value == UUID {
+/// Add helper for `InMemory` stores.
+extension KripkeStructureIterator where T == InMemoryStore {
 
-    /// Access a value at `key` if it exists.
-    ///
-    /// If the value doesn't exist, first create the entry in the dictionary before returning the new result.
-    /// - Parameter key: The key to access.
-    /// - Returns: The value at `key` or the newly created value at `key`.
-    fileprivate mutating func value(_ key: Key) -> UUID {
-        if let id = self[key] {
-            return id
-        } else {
-            let id = UUID()
-            self[key] = id
-            return id
-        }
+    /// Create the iterator from the `VHDLKripkeStructures` format.
+    /// - Parameter structure: The kripke structure to store.
+    init(structure: KripkeStructure) async throws {
+        try await self.init(structure: structure) { InMemoryStore() }
     }
 
 }

@@ -56,6 +56,7 @@
 import Foundation
 import Testing
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 @testable import VHDLModelChecker
 import VHDLParsing
 
@@ -83,63 +84,73 @@ struct KripkeStructureIteratorTests {
     // swiftlint:enable implicitly_unwrapped_optional
 
     /// The model checker to use when verifying the specification.
-    var iterator: KripkeStructureIterator
+    var iterator: KripkeStructureIterator<InMemoryStore>
 
     /// Initialise the test data before every test.
-    init() {
-        self.iterator = KripkeStructureIterator(structure: kripkeStructure)
+    init() async throws {
+        self.iterator = try await KripkeStructureIterator(structure: kripkeStructure)
     }
 
     /// Test the property init.
     @Test
-    func testInit() {
-        let newIterator = KripkeStructureIterator(
-            nodes: iterator.nodes,
-            edges: iterator.edges,
-            initialStates: iterator.initialStates,
-            granularities: iterator.granularities
-        )
-        #expect(newIterator.nodes == iterator.nodes)
-        #expect(newIterator.edges == iterator.edges)
-        #expect(newIterator.initialStates == iterator.initialStates)
-        #expect(newIterator.granularities == iterator.granularities)
+    func testInit() async throws {
+        let newIterator = try await KripkeStructureIterator(store: iterator.store)
+        #expect(newIterator.store === iterator.store)
+        #expect(await newIterator.granularities == iterator.granularities)
     }
 
     /// Test that the dictionaries are created correctly.
     @Test
-    func testDictionaryCreation() {
+    func testDictionaryCreation() async throws {
         let allNodes = Set(kripkeStructure.nodes)
-        let initialStates = kripkeStructure.initialStates
-            .compactMap { node in iterator.nodes.first { $0.value == node }?.key }
-        #expect(allNodes.count == iterator.nodes.count)
-        #expect(allNodes.allSatisfy { iterator.nodes.values.contains($0) })
-        #expect(iterator.nodes.keys.allSatisfy { iterator.edges[$0] != nil })
-        #expect(initialStates.allSatisfy { iterator.initialStates.contains($0) })
-        let edges: [UUID: [NodeEdge]] = Dictionary(
-            uniqueKeysWithValues: kripkeStructure.edges.compactMap { node, edges -> (UUID, [NodeEdge])? in
-                guard let id = iterator.nodes.first(where: { $0.value == node })?.key else {
-                    Issue.record("Failed to store id's")
-                    return nil
-                }
-                let nodeEdges = edges.compactMap { edge -> NodeEdge? in
-                    guard
-                        let targetID = iterator.nodes.first(
-                            where: { $0.value == edge.target }
-                        )?
-                        .key
-                    else {
-                        Issue.record("Failed to get target id")
-                        return nil
-                    }
-                    return NodeEdge(cost: edge.cost, destination: targetID)
-                }
-                return (id, nodeEdges.sorted())
-            }
+        var storedNodes: Set<Node> = []
+        var cursor: StoreCursor?
+        repeat {
+            let page = try await iterator.store.nodes(after: cursor, limit: 1024)
+            storedNodes.formUnion(page.items.map(\.node))
+            cursor = page.nextCursor
+        } while cursor != nil
+        #expect(storedNodes == allNodes)
+        var initialNodes: Set<Node> = []
+        cursor = nil
+        repeat {
+            let page = try await iterator.store.initialNodes(after: cursor, limit: 1024)
+            initialNodes.formUnion(page.items.map(\.node))
+            cursor = page.nextCursor
+        } while cursor != nil
+        #expect(initialNodes == Set(kripkeStructure.initialStates))
+        for (node, edges) in kripkeStructure.edges {
+            let id = try #require(try await iterator.store.id(node: node))
+            let storedEdges = try await iterator.store.edges(node: id)
+            #expect(Set(storedEdges) == Set(edges))
+        }
+    }
+
+    @Test
+    func granularitiesIgnoreZeroCosts() async throws {
+        let state = try #require(VariableName(rawValue: "S"))
+        let node = Node(
+            type: .read,
+            currentState: state,
+            executeOnEntry: false,
+            nextState: state,
+            properties: [:]
         )
-        let expectedEdges = Dictionary(
-            uniqueKeysWithValues: iterator.edges.map { ($0.key, $0.value.sorted()) }
+        let structure = KripkeStructure(
+            nodes: [node],
+            edges: [
+                node: [
+                    Edge(target: node, cost: .zero),
+                    Edge(target: node, cost: Cost(time: .oneus, energy: .zero)),
+                ]
+            ],
+            initialStates: [node]
         )
-        #expect(expectedEdges == edges)
+        let iterator = try await KripkeStructureIterator(structure: structure)
+        let granularities = await iterator.granularities
+        let expectedTime = ScientificQuantity(coefficient: 5, exponent: ScientificQuantity.oneus.exponent - 2)
+        #expect(granularities[.timeSymbol] == expectedTime)
+        #expect(granularities[.energySymbol] == .zero)
     }
 
 }

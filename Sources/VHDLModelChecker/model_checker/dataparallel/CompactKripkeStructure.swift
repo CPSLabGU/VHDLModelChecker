@@ -54,6 +54,7 @@
 // Fifth Floor, Boston, MA  02110-1301, USA.
 
 import Foundation
+import VHDLKripkeStructureStorage
 
 /// A Kripke structure stored as flat integer arrays in compressed sparse row form.
 ///
@@ -134,22 +135,38 @@ struct CompactKripkeStructure: Sendable {
     /// - Parameters:
     ///   - structure: The structure to pack.
     ///   - nodeIndexes: The index of every node.
-    init(structure: KripkeStructureIterator, nodeIndexes: [UUID: Int]) {
+    init<T>(structure: KripkeStructureIterator<T>, nodeIndexes: [UUID: Int]) async throws
+    where T: KripkeStructureStore {
         var adjacency = [[UInt32]](repeating: [], count: nodeIndexes.count)
         for (id, index) in nodeIndexes {
-            adjacency[index] = (structure.edges[id] ?? [])
-                .compactMap {
-                    nodeIndexes[$0.destination].map { UInt32($0) }
+            let edges = try await structure.store.edges(node: id)
+            var destinations: [UInt32] = []
+            destinations.reserveCapacity(edges.count)
+            for edge in edges {
+                guard let targetID = try await structure.store.id(node: edge.target),
+                    let targetIndex = nodeIndexes[targetID]
+                else {
+                    continue
                 }
+                destinations.append(UInt32(targetIndex))
+            }
+            adjacency[index] = destinations
         }
         var offsets = [UInt64](repeating: 0, count: adjacency.count + 1)
         for (index, edges) in adjacency.enumerated() {
             offsets[index + 1] = offsets[index] + UInt64(edges.count)
         }
+        var cursor: StoreCursor?
+        var initialStates: [UUID] = []
+        repeat {
+            let page = try await structure.store.initialNodes(after: cursor, limit: 1024)
+            initialStates.append(contentsOf: page.items.map(\.id))
+            cursor = page.nextCursor
+        } while cursor != nil
         self.init(
             offsets: offsets,
             targets: adjacency.flatMap { $0 },
-            initialStates: structure.initialStates.compactMap { nodeIndexes[$0].map { UInt32($0) } }
+            initialStates: initialStates.compactMap { nodeIndexes[$0].map { UInt32($0) } }
                 .sorted()
         )
     }

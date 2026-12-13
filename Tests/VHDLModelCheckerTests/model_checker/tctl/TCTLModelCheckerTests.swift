@@ -57,6 +57,7 @@ import Foundation
 import TCTLParser
 import Testing
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 @testable import VHDLModelChecker
 import VHDLParsing
 
@@ -73,14 +74,14 @@ import VHDLParsing
 struct TCTLModelCheckerTests {
 
     /// The iterator for the kripke structure.
-    var iterator: KripkeStructureIterator
+    var iterator: KripkeStructureIterator<InMemoryStore>
 
     /// The model checker to use when verifying the specification.
     var checker: TCTLModelChecker<InMemoryDataStore>!
 
     /// Initialise the test data before every test.
-    init() {
-        self.iterator = KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
+    init() async throws {
+        self.iterator = try await KripkeStructureIterator(structure: VHDLModelCheckerTests.kripkeStructure)
         // checker = TCTLModelChecker(store: try! SQLiteJobStore())
         // checker = TCTLModelChecker(store: try! SQLiteJobStore(path: FileManager.default.currentDirectoryPath + "/test.db"))
         self.checker = TCTLModelChecker(store: InMemoryDataStore())
@@ -584,7 +585,9 @@ struct TCTLModelCheckerTests {
             A G bootMode = '1' and bootSuccess = '1' -> {A F operationalMode = '1'}_{t <= 2 us}
             """
         let spec = Specification(rawValue: specRaw)!
-        let iterator = KripkeStructureIterator(structure: KripkeStructureTestable.modeSelectorKripkeStructure)
+        let iterator = try await KripkeStructureIterator(
+            structure: KripkeStructureTestable.modeSelectorKripkeStructure
+        )
         await #expect(throws: Never.self) {
             try await checker.check(structure: iterator, specification: spec)
         }
@@ -598,7 +601,7 @@ struct TCTLModelCheckerTests {
             A G operationalMode = '1' -> E operationalMode = '1' U bootMode = '1'
             """
         let spec = Specification(rawValue: specRaw)!
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructureTestable.modeSelectorKripkeStructureOld
         )
         await #expect(throws: Never.self) {

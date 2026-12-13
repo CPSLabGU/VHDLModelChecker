@@ -42,7 +42,7 @@ struct TCTLModelCheckerNestedSessionTests {
         for (index, targets) in edges.enumerated() {
             graph[nodes[index]] = targets.map { Edge(target: nodes[$0], cost: .zero) }
         }
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: nodes,
                 edges: graph,

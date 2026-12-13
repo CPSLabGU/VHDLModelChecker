@@ -57,6 +57,7 @@ import Foundation
 import TCTLParser
 import VHDLArrangementStructures
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 
 /// Checks requirements against a structure with the data-parallel engine.
 ///
@@ -91,6 +92,8 @@ struct DataParallelVerifier: Sendable {
     /// Finds the initial states that do not satisfy a plan.
     private let failingStates: @Sendable (FormulaPlan) async throws -> [Int]
 
+    // swiftlint:disable function_body_length
+
     /// Prepare a structure for checking.
     ///
     /// Language expressions are evaluated on every node by a program running on the hardware, and the sets
@@ -99,11 +102,12 @@ struct DataParallelVerifier: Sendable {
     /// - Parameters:
     ///   - structure: The structure to check.
     ///   - engine: The hardware to evaluate the requirements on. The GPU is only used when it is available.
-    init(structure: KripkeStructureIterator, engine: Engine) async {
-        let table = LeafNodeTable(structure: structure)
+    init<T>(structure: KripkeStructureIterator<T>, engine: Engine) async throws
+    where T: KripkeStructureStore {
+        let table = try await LeafNodeTable(structure: structure)
         let nodeIndexes = table.nodeIndexes
-        let compact = CompactKripkeStructure(structure: structure, nodeIndexes: nodeIndexes)
-        let nodeLeaves = NodeLeafTruth(structure: structure, nodeIndexes: nodeIndexes)
+        let compact = try await CompactKripkeStructure(structure: structure, nodeIndexes: nodeIndexes)
+        let nodeLeaves = try await NodeLeafTruth(structure: structure, nodeIndexes: nodeIndexes)
         let (kernel, kernelName) = Self.makeKernel(engine: engine)
         let leaves: any LeafTruthProvider
         if (try? await kernel.load(table: table)) != nil {
@@ -117,7 +121,11 @@ struct DataParallelVerifier: Sendable {
         }
         var costs: [ConstraintSymbol: NodeCosts] = [:]
         for symbol in [ConstraintSymbol.timeSymbol, .energySymbol] {
-            if let nodeCosts = NodeCosts(structure: structure, nodeIndexes: nodeIndexes, symbol: symbol) {
+            if let nodeCosts = try await NodeCosts(
+                structure: structure,
+                nodeIndexes: nodeIndexes,
+                symbol: symbol
+            ) {
                 costs[symbol] = nodeCosts
             }
         }
@@ -149,6 +157,8 @@ struct DataParallelVerifier: Sendable {
             .failingInitialStates($0)
         }
     }
+
+    // swiftlint:enable function_body_length
 
     /// Create the kernel that evaluates language expressions.
     /// - Parameter engine: The hardware that was requested.

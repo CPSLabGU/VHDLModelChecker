@@ -57,6 +57,7 @@ import Foundation
 import TCTLParser
 import Testing
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 @testable import VHDLModelChecker
 import VHDLParsing
 
@@ -170,7 +171,7 @@ struct TCTLModelCheckerConcurrencyTests {
     /// Serial and parallel verification agree and match the expected outcome.
     @Test(arguments: cases)
     func serialAndParallelAgree(testCase: Case) async throws {
-        let structure = makeStructure(testCase.fixture)
+        let structure = try await makeStructure(testCase.fixture)
         let specification = Specification(
             rawValue: "// spec:language VHDL\n\n\(testCase.specification)"
         )!
@@ -198,8 +199,8 @@ struct TCTLModelCheckerConcurrencyTests {
 
     /// A concurrency limit below one is treated as serial.
     @Test
-    func nonPositiveConcurrencyIsSerial() async {
-        let structure = makeStructure(.constrainedFailing)
+    func nonPositiveConcurrencyIsSerial() async throws {
+        let structure = try await makeStructure(.constrainedFailing)
         let specification = Specification(
             rawValue: "// spec:language VHDL\n\n{A G x = true}_{t < 2 us}"
         )!
@@ -215,7 +216,7 @@ struct TCTLModelCheckerConcurrencyTests {
         let specification = Specification(rawValue: "// spec:language VHDL\n\nE x = true W y = true")!
         let result = await outcome(
             maxConcurrency: 1,
-            structure: makeStructure(.weak),
+            structure: try await makeStructure(.weak),
             specification: specification,
             evaluator: evaluator
         )
@@ -245,7 +246,7 @@ struct TCTLModelCheckerConcurrencyTests {
     /// Run a verification and describe its outcome.
     private func outcome(
         maxConcurrency: Int,
-        structure: KripkeStructureIterator,
+        structure: KripkeStructureIterator<InMemoryStore>,
         specification: Specification,
         evaluator: (any JobBatchEvaluating)? = nil
     ) async -> String {
@@ -263,18 +264,20 @@ struct TCTLModelCheckerConcurrencyTests {
     }
 
     /// Create the structure for a fixture.
-    private func makeStructure(_ fixture: Fixture) -> KripkeStructureIterator {
+    private func makeStructure(_ fixture: Fixture) async throws -> KripkeStructureIterator<InMemoryStore> {
         switch fixture {
         case .generated:
-            return KripkeStructureIterator(structure: KripkeStructureTestable.kripkeStructure)
+            return try await KripkeStructureIterator(structure: KripkeStructureTestable.kripkeStructure)
         case .modeSelector:
-            return KripkeStructureIterator(structure: KripkeStructureTestable.modeSelectorKripkeStructureOld)
+            return try await KripkeStructureIterator(
+                structure: KripkeStructureTestable.modeSelectorKripkeStructureOld
+            )
         case .weak:
-            return makeWeakStructure()
+            return try await makeWeakStructure()
         case .constrainedPassing:
-            return makeConstrainedStructure(failing: false)
+            return try await makeConstrainedStructure(failing: false)
         case .constrainedFailing:
-            return makeConstrainedStructure(failing: true)
+            return try await makeConstrainedStructure(failing: true)
         }
     }
 
@@ -300,7 +303,7 @@ struct TCTLModelCheckerConcurrencyTests {
     }
 
     /// Create a structure with a cycle that cannot be reached from the initial state.
-    private func makeWeakStructure() -> KripkeStructureIterator {
+    private func makeWeakStructure() async throws -> KripkeStructureIterator<InMemoryStore> {
         let falseZ: [VariableName: SignalLiteral] = [z: .boolean(value: false)]
         let trueZ: [VariableName: SignalLiteral] = [z: .boolean(value: true)]
         let initial = node(.read, entry: true, x: true, y: false, extra: falseZ)
@@ -308,9 +311,9 @@ struct TCTLModelCheckerConcurrencyTests {
         let bNode = node(.read, entry: false, x: true, y: false, extra: falseZ)
         let cNode = node(.read, entry: false, x: false, y: false, extra: falseZ)
         let dNode = node(.write, entry: false, x: true, y: false, extra: trueZ)
-        return KripkeStructureIterator(
+        return try await KripkeStructureIterator(
             structure: KripkeStructure(
-                nodes: [initial, aNode, bNode, cNode],
+                nodes: [initial, aNode, bNode, cNode, dNode],
                 edges: [
                     initial: [Edge(target: aNode, cost: .zero), Edge(target: bNode, cost: .zero)],
                     aNode: [Edge(target: bNode, cost: .zero)],
@@ -324,12 +327,14 @@ struct TCTLModelCheckerConcurrencyTests {
     }
 
     /// Create a structure with time costs on its edges.
-    private func makeConstrainedStructure(failing: Bool) -> KripkeStructureIterator {
+    private func makeConstrainedStructure(failing: Bool) async throws -> KripkeStructureIterator<
+        InMemoryStore
+    > {
         let aNode = node(.read, entry: true, x: true, y: false)
         let bNode = node(.write, entry: false, x: true, y: false)
         let cNode = node(.write, entry: false, x: !failing, y: true)
         let dNode = node(.read, entry: false, x: failing, y: false)
-        return KripkeStructureIterator(
+        return try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [

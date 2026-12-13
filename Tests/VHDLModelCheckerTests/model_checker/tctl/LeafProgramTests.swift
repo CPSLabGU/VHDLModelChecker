@@ -2,6 +2,7 @@ import Foundation
 import TCTLParser
 import Testing
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 @testable import VHDLModelChecker
 import VHDLParsing
 
@@ -39,51 +40,66 @@ struct LeafProgramTests {
     private let names = ["b1", "b2", "n", "bt", "lg", "d", "v"].map { VariableName(rawValue: $0)! }
 
     /// The structure that is verified.
-    private var iterator: KripkeStructureIterator {
-        let states = ["A", "B", "C"].map { VariableName(rawValue: $0)! }
-        let logics: [LogicLiteral] = [.high, .low, .uninitialized, .highImpedance]
-        var nodes: [Node] = []
-        for index in 0..<12 {
-            var properties: [VariableName: SignalLiteral] = [:]
-            properties[names[0]] = .boolean(value: index.isMultiple(of: 2))
-            properties[names[1]] = .boolean(value: false)
-            properties[names[2]] = .integer(value: index)
-            properties[names[3]] = .bit(value: index.isMultiple(of: 3) ? .high : .low)
-            properties[names[4]] = .logic(value: logics[index % 4])
-            properties[names[5]] = .decimal(value: Double(index) / 2)
-            properties[names[6]] = .vector(
-                value: .bits(value: BitVector(values: [.high, .low, .high, .low]))
-            )
-            nodes.append(
-                Node(
-                    type: .read,
-                    currentState: states[index % 3],
-                    executeOnEntry: index.isMultiple(of: 2),
-                    nextState: states[(index + 1) % 3],
-                    properties: properties
+    private var iterator: KripkeStructureIterator<InMemoryStore> {
+        get async throws {
+            let states = ["A", "B", "C"].map { VariableName(rawValue: $0)! }
+            let logics: [LogicLiteral] = [.high, .low, .uninitialized, .highImpedance]
+            var nodes: [Node] = []
+            for index in 0..<12 {
+                var properties: [VariableName: SignalLiteral] = [:]
+                properties[names[0]] = .boolean(value: index.isMultiple(of: 2))
+                properties[names[1]] = .boolean(value: false)
+                properties[names[2]] = .integer(value: index)
+                properties[names[3]] = .bit(value: index.isMultiple(of: 3) ? .high : .low)
+                properties[names[4]] = .logic(value: logics[index % 4])
+                properties[names[5]] = .decimal(value: Double(index) / 2)
+                properties[names[6]] = .vector(
+                    value: .bits(value: BitVector(values: [.high, .low, .high, .low]))
                 )
+                nodes.append(
+                    Node(
+                        type: .read,
+                        currentState: states[index % 3],
+                        executeOnEntry: index.isMultiple(of: 2),
+                        nextState: states[(index + 1) % 3],
+                        properties: properties
+                    )
+                )
+            }
+            var edges: [Node: [Edge]] = [:]
+            for (index, node) in nodes.enumerated() {
+                edges[node] = [Edge(target: nodes[(index + 1) % nodes.count], cost: .zero)]
+            }
+            return try await KripkeStructureIterator(
+                structure: KripkeStructure(nodes: nodes, edges: edges, initialStates: [nodes[0]])
             )
         }
-        var edges: [Node: [Edge]] = [:]
-        for (index, node) in nodes.enumerated() {
-            edges[node] = [Edge(target: nodes[(index + 1) % nodes.count], cost: .zero)]
-        }
-        return KripkeStructureIterator(
-            structure: KripkeStructure(nodes: nodes, edges: edges, initialStates: [nodes[0]])
-        )
+    }
+
+    private func nodes(in iterator: KripkeStructureIterator<InMemoryStore>) async throws -> [UUID: Node] {
+        var result: [UUID: Node] = [:]
+        var cursor: StoreCursor?
+        repeat {
+            let page = try await iterator.store.nodes(after: cursor, limit: 1024)
+            for view in page.items {
+                result[view.id] = view.node
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+        return result
     }
 
     /// The program of an expression gives the same result as the CPU, or defers to the CPU.
     @Test(arguments: expressions)
-    func programsMatchCPU(raw: String) throws {
+    func programsMatchCPU(raw: String) async throws {
         let expression = try #require(LanguageExpression(rawValue: raw))
-        let iterator = iterator
-        let table = LeafNodeTable(structure: iterator)
+        let iterator = try await iterator
+        let table = try await LeafNodeTable(structure: iterator)
         guard let program = LeafProgramCompiler(table: table).compile(expression) else {
             #expect(Self.unsupported.contains(raw), "\(raw) should compile")
             return
         }
-        for (id, node) in iterator.nodes {
+        for (id, node) in try await nodes(in: iterator) {
             let value = program.evaluate(node: try #require(table.nodeIndexes[id]), table: table)
             var thrown: (any Error)?
             do {
@@ -104,8 +120,8 @@ struct LeafProgramTests {
 
     /// Expressions that use unsupported literals are not compiled.
     @Test
-    func unsupportedLiteralsAreNotCompiled() throws {
-        let table = LeafNodeTable(structure: iterator)
+    func unsupportedLiteralsAreNotCompiled() async throws {
+        let table = try await LeafNodeTable(structure: iterator)
         let compiler = LeafProgramCompiler(table: table)
         for raw in ["d = 2.5", "v = \"0101\"", "n = 5000000000"] {
             let expression = try #require(LanguageExpression(rawValue: raw))
@@ -117,12 +133,12 @@ struct LeafProgramTests {
 
     /// Cells that the GPU cannot represent are deferred to the CPU.
     @Test
-    func unsupportedCellsDefer() throws {
-        let iterator = iterator
-        let table = LeafNodeTable(structure: iterator)
+    func unsupportedCellsDefer() async throws {
+        let iterator = try await iterator
+        let table = try await LeafNodeTable(structure: iterator)
         let expression = try #require(LanguageExpression(rawValue: "d > 1"))
         let program = try #require(LeafProgramCompiler(table: table).compile(expression))
-        let key = try #require(iterator.nodes.keys.first)
+        let key = try #require(table.nodeIndexes.keys.first)
         let index = try #require(table.nodeIndexes[key])
         #expect(program.evaluate(node: index, table: table) == LeafValue.unsupported)
     }
@@ -131,8 +147,8 @@ struct LeafProgramTests {
     @Test(arguments: expressions)
     func runningOnEveryNodeMatchesCPU(raw: String) async throws {
         let expression = try #require(LanguageExpression(rawValue: raw))
-        let iterator = iterator
-        let table = LeafNodeTable(structure: iterator)
+        let iterator = try await iterator
+        let table = try await LeafNodeTable(structure: iterator)
         guard let program = LeafProgramCompiler(table: table).compile(expression) else {
             return
         }
@@ -146,7 +162,8 @@ struct LeafProgramTests {
             return
         }
         #expect(bits.satisfied == requested.satisfied, "\(raw)")
-        let expected = NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes).evaluate(expression)
+        let expected = try await NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+            .evaluate(expression)
         #expect(BitSet(count: count, words: bits.satisfied) == expected.satisfied, "\(raw)")
         #expect(expected.failed.isEmpty, "\(raw)")
     }
@@ -173,13 +190,13 @@ struct LeafProgramTests {
         for (index, node) in nodes.enumerated() {
             edges[node] = [Edge(target: nodes[(index + 1) % count], cost: .zero)]
         }
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(nodes: nodes, edges: edges, initialStates: [nodes[0]])
         )
-        let table = LeafNodeTable(structure: iterator)
+        let table = try await LeafNodeTable(structure: iterator)
         let kernel = ReferenceLeafKernel()
         try await kernel.load(table: table)
-        let nodeLeaves = NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+        let nodeLeaves = try await NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
         for raw in ["b1 = true and n > 1000", "n = 149999", "not (b1 = true)"] {
             let expression = try #require(LanguageExpression(rawValue: raw))
             let expected = nodeLeaves.evaluate(expression)
@@ -197,10 +214,10 @@ struct LeafProgramTests {
     /// Each expression is only evaluated once.
     @Test
     func cachingEvaluatesEachExpressionOnce() async throws {
-        let iterator = iterator
-        let table = LeafNodeTable(structure: iterator)
+        let iterator = try await iterator
+        let table = try await LeafNodeTable(structure: iterator)
         let cache = CachingLeafTruth(
-            base: NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+            base: try await NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
         )
         let first = try #require(LanguageExpression(rawValue: "b1 = true"))
         let second = try #require(LanguageExpression(rawValue: "n > 4"))
@@ -215,26 +232,27 @@ struct LeafProgramTests {
     /// The batch evaluator returns the same outcomes as the CPU evaluator.
     @Test(arguments: [1, 1000])
     func batchEvaluatorMatchesCPU(minimumBatchSize: Int) async throws {
-        let iterator = iterator
+        let iterator = try await iterator
+        let nodes = try await nodes(in: iterator)
         var requests: [JobEvaluationRequest] = []
         for raw in Self.expressions {
             let expression = try #require(LanguageExpression(rawValue: raw))
-            for (id, node) in iterator.nodes {
+            for (id, node) in nodes {
                 requests.append(request(id: id, node: node, expression: .language(expression: expression)))
             }
         }
         let negated = try #require(LanguageExpression(rawValue: "b1 = true"))
         let nonLeaf = TCTLParser.Expression.not(expression: .language(expression: negated))
-        for (id, node) in iterator.nodes {
+        for (id, node) in nodes {
             requests.append(request(id: id, node: node, expression: nonLeaf))
         }
-        let anyNode = try #require(iterator.nodes.values.first)
+        let anyNode = try #require(nodes.values.first)
         requests.append(request(id: UUID(), node: anyNode, expression: requests[0].expression))
         let evaluator = LeafJobBatchEvaluator(
             kernel: ReferenceLeafKernel(),
             minimumBatchSize: minimumBatchSize
         )
-        await evaluator.prepare(structure: iterator)
+        try await evaluator.prepare(structure: iterator)
         let results = await evaluator.evaluate(requests)
         let expected = await CPUJobBatchEvaluator(maxConcurrency: 1).evaluate(requests)
         #expect(results.count == requests.count)
@@ -246,12 +264,13 @@ struct LeafProgramTests {
     /// A kernel that fails causes the CPU to evaluate the batch.
     @Test
     func failingKernelFallsBack() async throws {
-        let iterator = iterator
+        let iterator = try await iterator
         let leaf = try #require(LanguageExpression(rawValue: "b1 = true"))
         let expression = TCTLParser.Expression.language(expression: leaf)
-        let requests = iterator.nodes.map { request(id: $0.key, node: $0.value, expression: expression) }
+        let requests = try await nodes(in: iterator)
+            .map { request(id: $0.key, node: $0.value, expression: expression) }
         let evaluator = LeafJobBatchEvaluator(kernel: FailingKernel(), minimumBatchSize: 1)
-        await evaluator.prepare(structure: iterator)
+        try await evaluator.prepare(structure: iterator)
         let results = await evaluator.evaluate(requests)
         let expected = await CPUJobBatchEvaluator(maxConcurrency: 1).evaluate(requests)
         #expect(results.map(describe) == expected.map(describe))
@@ -265,8 +284,8 @@ struct LeafProgramTests {
             return
         }
         let reference = ReferenceLeafKernel()
-        let iterator = iterator
-        let table = LeafNodeTable(structure: iterator)
+        let iterator = try await iterator
+        let table = try await LeafNodeTable(structure: iterator)
         try await metal.load(table: table)
         try await reference.load(table: table)
         let compiler = LeafProgramCompiler(table: table)
@@ -296,8 +315,8 @@ struct LeafProgramTests {
             return
         }
         let reference = ReferenceLeafKernel()
-        let iterator = iterator
-        let table = LeafNodeTable(structure: iterator)
+        let iterator = try await iterator
+        let table = try await LeafNodeTable(structure: iterator)
         try await metal.load(table: table)
         try await reference.load(table: table)
         let compiler = LeafProgramCompiler(table: table)

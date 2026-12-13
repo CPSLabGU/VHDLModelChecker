@@ -2,6 +2,7 @@ import Foundation
 import TCTLParser
 import Testing
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 @testable import VHDLModelChecker
 import VHDLParsing
 
@@ -32,11 +33,48 @@ private struct WindowGenerator: RandomNumberGenerator {
 /// Something that the explicit-state evaluation cannot do.
 private struct UnsupportedExpression: Error {}
 
+private struct ExplicitStructure {
+    let nodes: [UUID: Node]
+    let edges: [UUID: [NodeEdge]]
+    let initialStates: [UUID]
+    let granularities: [ConstraintSymbol: ScientificQuantity]
+
+    init(iterator: KripkeStructureIterator<InMemoryStore>) async throws {
+        var nodes: [UUID: Node] = [:]
+        var edges: [UUID: [NodeEdge]] = [:]
+        var cursor: StoreCursor?
+        repeat {
+            let page = try await iterator.store.nodes(after: cursor, limit: 1024)
+            for view in page.items {
+                nodes[view.id] = view.node
+                var outgoing: [NodeEdge] = []
+                for edge in try await iterator.store.edges(node: view.id) {
+                    let target = try #require(try await iterator.store.id(node: edge.target))
+                    outgoing.append(NodeEdge(cost: edge.cost, destination: target))
+                }
+                edges[view.id] = outgoing
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+        var initialStates: [UUID] = []
+        cursor = nil
+        repeat {
+            let page = try await iterator.store.initialNodes(after: cursor, limit: 1024)
+            initialStates.append(contentsOf: page.items.map(\.id))
+            cursor = page.nextCursor
+        } while cursor != nil
+        self.nodes = nodes
+        self.edges = edges
+        self.initialStates = initialStates
+        self.granularities = await iterator.granularities
+    }
+}
+
 /// Evaluates expressions that are not constrained over the nodes of a structure with explicit sets.
 private final class ExplicitStates {
 
     /// The structure.
-    let iterator: KripkeStructureIterator
+    let iterator: ExplicitStructure
 
     /// The nodes that satisfy expressions that have already been evaluated.
     private var cache: [TCTLParser.Expression: Set<UUID>] = [:]
@@ -47,7 +85,7 @@ private final class ExplicitStates {
     }
 
     /// Create the evaluator.
-    init(iterator: KripkeStructureIterator) {
+    init(iterator: ExplicitStructure) {
         self.iterator = iterator
     }
 
@@ -242,13 +280,15 @@ struct WindowedEngineTests {
     func engineMatchesExplicitStates(configuration: Configuration, seed: Int) async throws {
         var generator = WindowGenerator(state: UInt64(seed) &+ (configuration.salt << 40))
         for index in 0..<Self.casesPerSeed {
-            let iterator = makeStructure(&generator)
+            let iterator = try await makeStructure(&generator)
+            let snapshot = try await ExplicitStructure(iterator: iterator)
             let requirement = makeRequirement(&generator, configuration: configuration)
-            let expected = try oracle(requirement: requirement, on: iterator)
+            let expected = try oracle(requirement: requirement, on: snapshot)
             let actual = try await dataParallelOutcome(of: requirement, on: iterator)
+            let description = try await describe(iterator, snapshot: snapshot)
             #expect(
                 actual == expected,
-                "\(configuration) seed \(seed) case \(index): \(requirement.rawValue)\n\(describe(iterator))"
+                "\(configuration) seed \(seed) case \(index): \(requirement.rawValue)\n\(description)"
             )
             let jobs = await jobOutcome(of: requirement, on: iterator)
             if jobs != .other {
@@ -256,7 +296,7 @@ struct WindowedEngineTests {
                     jobs == expected,
                     """
                     job checker, \(configuration) seed \(seed) case \(index): \(requirement.rawValue)
-                    \(describe(iterator))
+                    \(description)
                     """
                 )
             }
@@ -266,7 +306,7 @@ struct WindowedEngineTests {
     /// Verify a requirement using the job-based checker.
     private func jobOutcome(
         of requirement: TCTLParser.Expression,
-        on iterator: KripkeStructureIterator
+        on iterator: KripkeStructureIterator<InMemoryStore>
     ) async -> Outcome {
         let configuration = Specification(rawValue: "// spec:language VHDL\n\nx = true")!.configuration
         let specification = Specification(configuration: configuration, requirements: [requirement])
@@ -288,31 +328,36 @@ struct WindowedEngineTests {
     /// Verify a requirement using the data-parallel engine.
     private func dataParallelOutcome(
         of requirement: TCTLParser.Expression,
-        on iterator: KripkeStructureIterator
+        on iterator: KripkeStructureIterator<InMemoryStore>
     ) async throws -> Outcome {
-        let engine = makeEngine(on: iterator, backend: CPUFixpointBackend())
+        let engine = try await makeEngine(on: iterator, backend: CPUFixpointBackend())
+        let granularities = await iterator.granularities
         let plan = try #require(
-            FormulaPlan(expression: requirement.normalised, granularities: iterator.granularities)
+            FormulaPlan(expression: requirement.normalised, granularities: granularities)
         )
         return try await engine.failingInitialStates(plan).isEmpty ? .passed : .failed
     }
 
     /// Create an engine that evaluates requirements on a structure with a backend.
     private func makeEngine<Backend: FixpointBackend>(
-        on iterator: KripkeStructureIterator,
+        on iterator: KripkeStructureIterator<InMemoryStore>,
         backend: Backend
-    ) -> DataParallelEngine<Backend> {
-        let table = LeafNodeTable(structure: iterator)
+    ) async throws -> DataParallelEngine<Backend> {
+        let table = try await LeafNodeTable(structure: iterator)
         var costs: [ConstraintSymbol: NodeCosts] = [:]
         for symbol in [ConstraintSymbol.timeSymbol, .energySymbol] {
-            let nodeCosts = NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: symbol)
+            let nodeCosts = try await NodeCosts(
+                structure: iterator,
+                nodeIndexes: table.nodeIndexes,
+                symbol: symbol
+            )
             if let nodeCosts {
                 costs[symbol] = nodeCosts
             }
         }
         return DataParallelEngine(
-            structure: CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes),
-            leaves: NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes),
+            structure: try await CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes),
+            leaves: try await NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes),
             backend: backend,
             costs: costs
         )
@@ -329,17 +374,20 @@ struct WindowedEngineTests {
     ) async throws {
         var generator = WindowGenerator(state: UInt64(seed) &+ (configuration.salt << 40) &+ 7_000_003)
         for index in 0..<Self.casesPerSeed {
-            let iterator = makeStructure(&generator)
+            let iterator = try await makeStructure(&generator)
             let requirement = makeRequirement(&generator, configuration: configuration)
+            let granularities = await iterator.granularities
             let plan = try #require(
-                FormulaPlan(expression: requirement.normalised, granularities: iterator.granularities)
+                FormulaPlan(expression: requirement.normalised, granularities: granularities)
             )
             let expected = try await makeEngine(on: iterator, backend: CPUFixpointBackend())
                 .satisfiedNodes(plan)
             let actual = try await makeEngine(on: iterator, backend: backend).satisfiedNodes(plan)
+            let snapshot = try await ExplicitStructure(iterator: iterator)
+            let description = try await describe(iterator, snapshot: snapshot)
             #expect(
                 actual == expected,
-                "\(configuration) seed \(seed) case \(index): \(requirement.rawValue)\n\(describe(iterator))"
+                "\(configuration) seed \(seed) case \(index): \(requirement.rawValue)\n\(description)"
             )
         }
     }
@@ -361,7 +409,9 @@ struct WindowedEngineTests {
 
     /// Create a random structure where every node has at least one successor and costs the same time and
     /// energy to leave along each of its edges.
-    private func makeStructure(_ generator: inout WindowGenerator) -> KripkeStructureIterator {
+    private func makeStructure(_ generator: inout WindowGenerator) async throws -> KripkeStructureIterator<
+        InMemoryStore
+    > {
         let count = Int.random(in: 2...7, using: &generator)
         func randomCosts(_ generator: inout WindowGenerator) -> [Int] {
             var costs = (0..<count).map { _ in [0, 0, 1, 1, 2, 3].randomElement(using: &generator)! }
@@ -403,7 +453,7 @@ struct WindowedEngineTests {
         if let other = nodes.dropFirst().randomElement(using: &generator), Bool.random(using: &generator) {
             initial.insert(other)
         }
-        return KripkeStructureIterator(
+        return try await KripkeStructureIterator(
             structure: KripkeStructure(nodes: nodes, edges: edges, initialStates: initial)
         )
     }
@@ -545,7 +595,7 @@ struct WindowedEngineTests {
     /// constrained expressions with the semantics of the windows written out over explicit states.
     private func oracle(
         requirement: TCTLParser.Expression,
-        on iterator: KripkeStructureIterator
+        on iterator: ExplicitStructure
     ) throws -> Outcome {
         let normalised = requirement.normalised
         let states = ExplicitStates(iterator: iterator)
@@ -717,14 +767,24 @@ struct WindowedEngineTests {
     }
 
     /// Describe a structure so that a failing case can be reproduced.
-    private func describe(_ iterator: KripkeStructureIterator) -> String {
-        let table = LeafNodeTable(structure: iterator)
-        let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
-        let times = NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: .timeSymbol)
-        let energies = NodeCosts(structure: iterator, nodeIndexes: table.nodeIndexes, symbol: .energySymbol)
+    private func describe(_ iterator: KripkeStructureIterator<InMemoryStore>, snapshot: ExplicitStructure)
+        async throws -> String
+    {
+        let table = try await LeafNodeTable(structure: iterator)
+        let structure = try await CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
+        let times = try await NodeCosts(
+            structure: iterator,
+            nodeIndexes: table.nodeIndexes,
+            symbol: .timeSymbol
+        )
+        let energies = try await NodeCosts(
+            structure: iterator,
+            nodeIndexes: table.nodeIndexes,
+            symbol: .energySymbol
+        )
         let values = table.nodeIndexes.sorted { $0.value < $1.value }
             .map { id, index -> String in
-                let node = iterator.nodes[id]!
+                let node = snapshot.nodes[id]!
                 let properties = names.map { "\($0.rawValue)=\(node.properties[$0]?.rawValue ?? "?")" }
                     .joined(separator: ",")
                 let successors = Array(structure.successors(of: index))
@@ -732,7 +792,7 @@ struct WindowedEngineTests {
                 let energy = energies?.costs[index] ?? 0
                 return "\(index)[\(properties)]time \(time) energy \(energy)->\(successors)"
             }
-        return "initial \(structure.initialStates) granularities \(iterator.granularities) "
+        return "initial \(structure.initialStates) granularities \(snapshot.granularities) "
             + values.joined(separator: " ")
     }
 

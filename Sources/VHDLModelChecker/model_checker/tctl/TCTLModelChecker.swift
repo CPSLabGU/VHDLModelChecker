@@ -57,6 +57,7 @@ import Foundation
 import StringHelpers
 import TCTLParser
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 
 // swiftlint:disable file_length type_body_length
 
@@ -151,13 +152,13 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - specification: The specification to verify `structure` against.
     ///   - requirements: The positions of the requirements to verify. Every requirement is verified when
     ///     this is `nil`.
-    func check(
-        structure: KripkeStructureIterator,
+    func check<StoreType>(
+        structure: KripkeStructureIterator<StoreType>,
         specification: Specification,
         requirements: Set<Int>? = nil
-    ) async throws {
+    ) async throws where StoreType: KripkeStructureStore {
         try await self.store.reset()
-        await self.evaluator.prepare(structure: structure)
+        try await self.evaluator.prepare(structure: structure)
         let clock = ContinuousClock()
         let totalRequirements = specification.requirements.count
         for (index, expression) in specification.requirements.enumerated() {
@@ -170,22 +171,26 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 \(expression.rawValue.indent(amount: 1))
                 """
             )
-            for id in structure.initialStates {
-                let job = JobData(
-                    nodeId: id,
-                    expression: expression.normalised,
-                    history: [],
-                    currentBranch: [],
-                    historyExpression: nil,
-                    successRevisit: nil,
-                    failRevisit: nil,
-                    session: nil,
-                    sessionRevisit: nil,
-                    window: nil
-                )
-                try await self.store.addJob(data: job)
-            }
-            // fflush(stdout)
+            var cursor: StoreCursor?
+            repeat {
+                let page = try await structure.store.initialNodes(after: cursor, limit: 1024)
+                for view in page.items {
+                    let job = JobData(
+                        nodeId: view.id,
+                        expression: expression.normalised,
+                        history: [],
+                        currentBranch: [],
+                        historyExpression: nil,
+                        successRevisit: nil,
+                        failRevisit: nil,
+                        session: nil,
+                        sessionRevisit: nil,
+                        window: nil
+                    )
+                    try await self.store.addJob(data: job)
+                }
+                cursor = page.nextCursor
+            } while cursor != nil
             self.profile = CheckerProfile()
             await self.evaluator.resetStatistics()
             let start = clock.now
@@ -258,7 +263,9 @@ final class TCTLModelChecker<T> where T: JobStorable {
     /// - Parameters:
     ///   - jobs: The claimed jobs.
     ///   - structure: The Kripke structure to verify against.
-    private func handleBatch(_ jobs: [Job], structure: KripkeStructureIterator) async throws {
+    private func handleBatch<StoreType>(_ jobs: [Job], structure: KripkeStructureIterator<StoreType>)
+        async throws where StoreType: KripkeStructureStore
+    {
         let clock = ContinuousClock()
         var phaseStart = clock.now
         var prepared: [Result<PreparedJob, any Error>] = []
@@ -360,7 +367,9 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - job: The job to prepare.
     ///   - structure: The Kripke structure to verify against.
     /// - Returns: The state of the job.
-    private func prepare(job: Job, structure: KripkeStructureIterator) async throws -> PreparedJob {
+    private func prepare<StoreType>(job: Job, structure: KripkeStructureIterator<StoreType>) async throws
+        -> PreparedJob where StoreType: KripkeStructureStore
+    {
         guard !job.isAboveWindow else {
             return .aboveWindow
         }
@@ -374,9 +383,7 @@ final class TCTLModelChecker<T> where T: JobStorable {
         if let session = job.session, try await self.store.error(session: session) != nil {
             return .finished
         }
-        guard let node = structure.nodes[job.nodeId] else {
-            throw ModelCheckerError.internalError
-        }
+        let node = try await structure.store.node(id: job.nodeId)
         // A session may be named after the expression that started it, rather than its operand, which
         // stops that expression from starting a session again.
         if let historyExpression = job.expression.historyExpression,
@@ -387,13 +394,21 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 try JobData(newSessionFor: job, historyExpression: historyExpression, structure: structure)
             )
         }
-        guard let allEdges = structure.edges[job.nodeId]?.lazy, !allEdges.isEmpty else {
+        let allEdges = (try await structure.store.edges(node: job.nodeId)).lazy
+        guard !allEdges.isEmpty else {
             throw ModelCheckerError.corruptKripkeStructure(
                 node: node,
-                edges: structure.edges[job.nodeId]?.count ?? 0
+                edges: 0
             )
         }
-        let allSuccessors = allEdges.map { Successor(job: job, edge: $0) }
+        var allSuccessors: [Successor] = []
+        allSuccessors.reserveCapacity(allEdges.count)
+        for edge in allEdges {
+            guard let target = try await structure.store.id(node: edge.target) else {
+                throw ModelCheckerError.internalError
+            }
+            allSuccessors.append(Successor(job: job, edge: NodeEdge(cost: edge.cost, destination: target)))
+        }
         return .evaluate(
             node: node,
             successors: allSuccessors.filter { $0.isValid }.map { $0.edge },
@@ -407,12 +422,12 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - evaluation: The result of evaluating the job, when it was evaluated.
     ///   - job: The job being handled.
     ///   - structure: The Kripke structure to verify against.
-    private func apply(
+    private func apply<StoreType>(
         _ prepared: PreparedJob,
         evaluation: Result<JobEvaluation, any Error>?,
         job: Job,
-        structure: KripkeStructureIterator
-    ) async throws {
+        structure: KripkeStructureIterator<StoreType>
+    ) async throws where StoreType: KripkeStructureStore {
         switch prepared {
         case .finished:
             return
@@ -421,10 +436,13 @@ final class TCTLModelChecker<T> where T: JobStorable {
                 ModelCheckerError.mismatchedConstraints(constraints: [])
             }
         case .belowWindow:
-            let successors = structure.edges[job.nodeId] ?? []
+            let successors = try await structure.store.edges(node: job.nodeId)
             for successor in successors {
+                guard let target = try await structure.store.id(node: successor.target) else {
+                    throw ModelCheckerError.internalError
+                }
                 let newJob = JobData(
-                    nodeId: successor.destination,
+                    nodeId: target,
                     expression: job.expression,
                     history: [],
                     currentBranch: [],
@@ -481,13 +499,13 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - structure: The Kripke structure to verify against.
     ///   - successors: The valid successors of the job.
     ///   - invalidSuccessors: The successors outside of the window of the job.
-    private func applyEvaluation(
+    private func applyEvaluation<StoreType>(
         _ result: Result<JobEvaluation, any Error>,
         job: Job,
-        structure: KripkeStructureIterator,
+        structure: KripkeStructureIterator<StoreType>,
         successors: [NodeEdge],
         invalidSuccessors: [NodeEdge]
-    ) async throws {
+    ) async throws where StoreType: KripkeStructureStore {
         let evaluation: JobEvaluation
         do {
             evaluation = try result.get()
@@ -536,12 +554,12 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - structure: The Kripke structure to verify against.
     ///   - results: The results of the job.
     ///   - successors: The successors of the job.
-    private func createNewJobs<S: Sequence>(
+    private func createNewJobs<S: Sequence, StoreType>(
         currentJob job: Job,
-        structure: KripkeStructureIterator,
+        structure: KripkeStructureIterator<StoreType>,
         results: [VerifyStatus],
         successors: S
-    ) async throws where S.Iterator.Element == NodeEdge {
+    ) async throws where S.Iterator.Element == NodeEdge, StoreType: KripkeStructureStore {
         for result in results {
             switch result {
             // case .addConstraints(let expression, let constraints):
@@ -631,11 +649,11 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - structure: The Kripke structure to verify against.
     ///   - job: The job that failed.
     ///   - error: The error that caused the job to fail.
-    private func fail(
-        structure: KripkeStructureIterator,
+    private func fail<StoreType>(
+        structure: KripkeStructureIterator<StoreType>,
         job: Job,
         error: ModelCheckerError
-    ) async throws {
+    ) async throws where StoreType: KripkeStructureStore {
         try await fail(structure: structure, job: job) { _ in error }
     }
 
@@ -644,22 +662,22 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - structure: The Kripke structure to verify against.
     ///   - job: The job that failed.
     ///   - computeError: A function that computes the error that caused the job to fail.
-    private func fail(
-        structure: KripkeStructureIterator,
+    private func fail<StoreType>(
+        structure: KripkeStructureIterator<StoreType>,
         job: Job,
         computeError: ([Node]) -> ModelCheckerError
-    ) async throws {
+    ) async throws where StoreType: KripkeStructureStore {
         if let failRevisit = job.failRevisit {
             try await self.store.addJob(job: try await self.store.job(withId: failRevisit))
         }
         if let session = job.session {
             try await self.store.failSession(
                 id: session,
-                error: error(structure: structure, job: job, computeError)
+                error: try await error(structure: structure, job: job, computeError)
             )
         }
         if job.failRevisit == nil {
-            throw error(structure: structure, job: job, computeError)
+            throw try await error(structure: structure, job: job, computeError)
         }
     }
 
@@ -669,12 +687,12 @@ final class TCTLModelChecker<T> where T: JobStorable {
     ///   - job: The job that failed.
     ///   - computeError: The function that computes the error that caused the job to fail.
     /// - Returns: The error that caused the job to fail.
-    private func error(
-        structure: KripkeStructureIterator,
+    private func error<StoreType>(
+        structure: KripkeStructureIterator<StoreType>,
         job: Job,
         _ computeError: ([Node]) -> ModelCheckerError
-    ) -> ModelCheckerError {
-        let currentNodes = job.currentBranch.compactMap { structure.nodes[$0] }
+    ) async throws -> ModelCheckerError where StoreType: KripkeStructureStore {
+        let currentNodes = try await structure.store.nodes(ids: job.currentBranch)
         guard currentNodes.count == job.currentBranch.count else {
             return ModelCheckerError.internalError
         }
@@ -691,11 +709,11 @@ extension JobData {
     ///   - job: The job to create a new session for.
     ///   - historyExpression: The history expression to use for the new session.
     ///   - structure: The Kripke structure to verify against.
-    fileprivate convenience init(
+    fileprivate convenience init<T>(
         newSessionFor job: Job,
         historyExpression: TCTLParser.Expression,
-        structure: KripkeStructureIterator
-    ) throws {
+        structure: KripkeStructureIterator<T>
+    ) throws where T: KripkeStructureStore {
         guard case .constrained(let jobExpression) = job.expression else {
             self.init(
                 nodeId: job.nodeId,

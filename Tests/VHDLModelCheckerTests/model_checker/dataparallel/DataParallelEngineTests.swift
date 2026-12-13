@@ -2,6 +2,7 @@ import Foundation
 import TCTLParser
 import Testing
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 @testable import VHDLModelChecker
 import VHDLParsing
 
@@ -148,7 +149,7 @@ struct DataParallelEngineTests {
     func kernelLeavesMatchNodeLeaves(seed: Int) async throws {
         var generator = SeededGenerator(state: UInt64(seed) &+ 1_000_003)
         for _ in 0..<Self.casesPerSeed {
-            let iterator = makeStructure(&generator)
+            let iterator = try await makeStructure(&generator)
             let expression = makeExpression(depth: Self.depth, &generator)
             guard
                 let specification = Specification(
@@ -159,14 +160,15 @@ struct DataParallelEngineTests {
                 continue
             }
             let requirement = specification.requirements[0]
-            let expected = try naiveOutcome(of: requirement, on: iterator)
+            let expected = try await naiveOutcome(of: requirement, on: iterator)
             let actual = try await dataParallelOutcome(
                 of: requirement,
                 on: iterator,
                 backend: CPUFixpointBackend(),
                 kernelLeaves: true
             )
-            #expect(actual == expected, "\(requirement.rawValue)\n\(describe(iterator))")
+            let description = try await describe(iterator)
+            #expect(actual == expected, "\(requirement.rawValue)\n\(description)")
         }
     }
 
@@ -179,7 +181,7 @@ struct DataParallelEngineTests {
         }
         var generator = SeededGenerator(state: UInt64(seed) &+ 2_000_003)
         for _ in 0..<Self.casesPerSeed {
-            let iterator = makeStructure(&generator)
+            let iterator = try await makeStructure(&generator)
             let expression = makeExpression(depth: Self.depth, &generator)
             guard
                 let specification = Specification(
@@ -190,9 +192,10 @@ struct DataParallelEngineTests {
                 continue
             }
             let requirement = specification.requirements[0]
-            let expected = try naiveOutcome(of: requirement, on: iterator)
+            let expected = try await naiveOutcome(of: requirement, on: iterator)
             let actual = try await dataParallelOutcome(of: requirement, on: iterator, backend: backend)
-            #expect(actual == expected, "\(requirement.rawValue)\n\(describe(iterator))")
+            let description = try await describe(iterator)
+            #expect(actual == expected, "\(requirement.rawValue)\n\(description)")
         }
     }
 
@@ -204,7 +207,7 @@ struct DataParallelEngineTests {
         }
         var generator = SeededGenerator(state: UInt64(seed) &+ 3_000_003)
         for _ in 0..<Self.casesPerSeed {
-            let iterator = makeStructure(&generator)
+            let iterator = try await makeStructure(&generator)
             let expression = makeExpression(depth: Self.depth, &generator)
             guard
                 let specification = Specification(
@@ -214,9 +217,12 @@ struct DataParallelEngineTests {
             else {
                 continue
             }
-            let table = LeafNodeTable(structure: iterator)
-            let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
-            let leaves = NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+            let table = try await LeafNodeTable(structure: iterator)
+            let structure = try await CompactKripkeStructure(
+                structure: iterator,
+                nodeIndexes: table.nodeIndexes
+            )
+            let leaves = try await NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
             let engine = DataParallelEngine(
                 structure: structure,
                 leaves: leaves,
@@ -225,7 +231,8 @@ struct DataParallelEngineTests {
             let cpu = try await engine.satisfiedNodes(plan)
             let gpu = try await DataParallelEngine(structure: structure, leaves: leaves, backend: metal)
                 .satisfiedNodes(plan)
-            #expect(cpu == gpu, "\(specification.requirements[0].rawValue)\n\(describe(iterator))")
+            let description = try await describe(iterator)
+            #expect(cpu == gpu, "\(specification.requirements[0].rawValue)\n\(description)")
         }
     }
     #endif
@@ -238,7 +245,7 @@ struct DataParallelEngineTests {
         var generator = SeededGenerator(state: UInt64(seed))
         var compared = 0
         for index in 0..<Self.casesPerSeed {
-            let iterator = makeStructure(&generator)
+            let iterator = try await makeStructure(&generator)
             let expression = makeExpression(depth: Self.depth, &generator)
             guard
                 let specification = Specification(
@@ -250,12 +257,13 @@ struct DataParallelEngineTests {
             }
             let requirement = specification.requirements[0]
             let actual = try await dataParallelOutcome(of: requirement, on: iterator)
-            let naive = try naiveOutcome(of: requirement, on: iterator)
+            let naive = try await naiveOutcome(of: requirement, on: iterator)
             compared += 1
+            let structureDescription = try await describe(iterator)
             let description = """
                 seed \(seed) case \(index)
                 requirement: \(requirement.rawValue)
-                structure: \(describe(iterator))
+                structure: \(structureDescription)
                 """
             #expect(actual == naive, "data-parallel \(actual) but naive \(naive)\n\(description)")
             let jobs = await outcome(of: specification, on: iterator)
@@ -323,11 +331,11 @@ struct DataParallelEngineTests {
     /// Evaluate a requirement with the textbook fixpoint equations.
     private func naiveOutcome(
         of requirement: TCTLParser.Expression,
-        on iterator: KripkeStructureIterator
-    ) throws -> Outcome {
-        let table = LeafNodeTable(structure: iterator)
-        let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
-        let leaves = NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+        on iterator: KripkeStructureIterator<InMemoryStore>
+    ) async throws -> Outcome {
+        let table = try await LeafNodeTable(structure: iterator)
+        let structure = try await CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
+        let leaves = try await NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
         let satisfied = try naiveNodes(requirement.normalised, structure: structure, leaves: leaves)
         return structure.initialStates.allSatisfy { satisfied.contains(Int($0)) } ? .passed : .failed
     }
@@ -395,7 +403,8 @@ struct DataParallelEngineTests {
     }
 
     /// Verify a requirement using the job-based checker.
-    private func outcome(of specification: Specification, on iterator: KripkeStructureIterator) async
+    private func outcome(of specification: Specification, on iterator: KripkeStructureIterator<InMemoryStore>)
+        async
         -> Outcome
     {
         let checker = TCTLModelChecker(store: InMemoryDataStore(), maxConcurrency: 1)
@@ -412,7 +421,7 @@ struct DataParallelEngineTests {
     /// Verify a requirement using the data-parallel engine.
     private func dataParallelOutcome(
         of requirement: TCTLParser.Expression,
-        on iterator: KripkeStructureIterator
+        on iterator: KripkeStructureIterator<InMemoryStore>
     ) async throws -> Outcome {
         try await dataParallelOutcome(of: requirement, on: iterator, backend: CPUFixpointBackend())
     }
@@ -420,13 +429,13 @@ struct DataParallelEngineTests {
     /// Verify a requirement using the data-parallel engine and a backend.
     private func dataParallelOutcome<Backend: FixpointBackend>(
         of requirement: TCTLParser.Expression,
-        on iterator: KripkeStructureIterator,
+        on iterator: KripkeStructureIterator<InMemoryStore>,
         backend: Backend,
         kernelLeaves: Bool = false
     ) async throws -> Outcome {
-        let table = LeafNodeTable(structure: iterator)
-        let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
-        let nodeLeaves = NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+        let table = try await LeafNodeTable(structure: iterator)
+        let structure = try await CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
+        let nodeLeaves = try await NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
         let leaves: any LeafTruthProvider
         if kernelLeaves {
             let kernel = ReferenceLeafKernel()
@@ -443,7 +452,9 @@ struct DataParallelEngineTests {
     }
 
     /// Create a random structure where every node has at least one successor.
-    private func makeStructure(_ generator: inout SeededGenerator) -> KripkeStructureIterator {
+    private func makeStructure(_ generator: inout SeededGenerator) async throws -> KripkeStructureIterator<
+        InMemoryStore
+    > {
         let count = Int.random(in: 2...Self.maxNodes, using: &generator)
         let nodes = (0..<count)
             .map { index in
@@ -472,7 +483,7 @@ struct DataParallelEngineTests {
         if let other = nodes.dropFirst().randomElement(using: &generator), Bool.random(using: &generator) {
             initial.insert(other)
         }
-        return KripkeStructureIterator(
+        return try await KripkeStructureIterator(
             structure: KripkeStructure(nodes: nodes, edges: edges, initialStates: initial)
         )
     }
@@ -518,12 +529,16 @@ struct DataParallelEngineTests {
     }
 
     /// Describe a structure so that a failing case can be reproduced.
-    private func describe(_ iterator: KripkeStructureIterator) -> String {
-        let table = LeafNodeTable(structure: iterator)
-        let structure = CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
+    private func describe(_ iterator: KripkeStructureIterator<InMemoryStore>) async throws -> String {
+        let table = try await LeafNodeTable(structure: iterator)
+        let structure = try await CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
+        var nodes: [UUID: Node] = [:]
+        for id in table.nodeIndexes.keys {
+            nodes[id] = try await iterator.store.node(id: id)
+        }
         let values = table.nodeIndexes.sorted { $0.value < $1.value }
             .map { id, index -> String in
-                let node = iterator.nodes[id]!
+                let node = nodes[id]!
                 let properties = names.map { name -> String in
                     "\(name.rawValue)=\(node.properties[name]?.rawValue ?? "?")"
                 }

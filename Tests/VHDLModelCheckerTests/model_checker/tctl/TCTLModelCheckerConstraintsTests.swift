@@ -57,6 +57,7 @@ import Foundation
 import TCTLParser
 import Testing
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 @testable import VHDLModelChecker
 import VHDLParsing
 
@@ -82,7 +83,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Always Global
 
     @Test
-    func testConstraintsAlwaysFutureGlobalPassesSimple() async {
+    func testConstraintsAlwaysFutureGlobalPassesSimple() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -112,7 +113,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -133,11 +134,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A G x = true}_{t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
     }
 
     @Test
-    func testConstraintsAlwaysFutureGlobalPassesOverlappingWindow() async {
+    func testConstraintsAlwaysFutureGlobalPassesOverlappingWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -167,7 +170,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -188,11 +191,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A G x = true}_{E > 5 uJ, t < 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
     }
 
     @Test
-    func testConstraintsAlwaysFutureGlobalFails() async {
+    func testConstraintsAlwaysFutureGlobalFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -222,7 +227,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -249,7 +254,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureGlobalFailsOverlappingWindow() async {
+    func testConstraintsAlwaysFutureGlobalFailsOverlappingWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -279,7 +284,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -321,7 +326,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Always Finally
 
     @Test
-    func testConstraintsAlwaysFutureFinallyPasses() async {
+    func testConstraintsAlwaysFutureFinallyPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -351,7 +356,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -372,11 +377,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A F x = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyFailsBadBranch() async {
+    func testConstraintsAlwaysFutureFinallyFailsBadBranch() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -406,7 +413,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -433,7 +440,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyPassesOverlappingWindow() async {
+    func testConstraintsAlwaysFutureFinallyPassesOverlappingWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -463,7 +470,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -484,11 +491,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A F x = true}_{E > 5 uJ, t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyFailsBadBranchOverlappingWindow() async {
+    func testConstraintsAlwaysFutureFinallyFailsBadBranchOverlappingWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -518,7 +527,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -545,7 +554,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyFails() async {
+    func testConstraintsAlwaysFutureFinallyFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -575,7 +584,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -602,7 +611,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureFinallyFailsOverlappingWindow() async {
+    func testConstraintsAlwaysFutureFinallyFailsOverlappingWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -632,7 +641,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -675,7 +684,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Always Next
 
     @Test
-    func testConstraintsAlwaysFutureNextPasses() async {
+    func testConstraintsAlwaysFutureNextPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -705,7 +714,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -726,11 +735,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A X x = true}_{t >= 0 us, t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFailsWithBadBranch() async {
+    func testConstraintsAlwaysFutureNextFailsWithBadBranch() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -760,7 +771,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -789,7 +800,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextPassesOverlappingWindow() async {
+    func testConstraintsAlwaysFutureNextPassesOverlappingWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -819,7 +830,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -846,7 +857,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFailsUnsatisfiedOverlappingWindow() async {
+    func testConstraintsAlwaysFutureNextFailsUnsatisfiedOverlappingWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -876,7 +887,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -903,7 +914,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFailsBadBranchOverlappingWindow() async {
+    func testConstraintsAlwaysFutureNextFailsBadBranchOverlappingWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -933,7 +944,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -960,7 +971,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFails() async {
+    func testConstraintsAlwaysFutureNextFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -990,7 +1001,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1017,7 +1028,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureNextFailsOverlappingWindow() async {
+    func testConstraintsAlwaysFutureNextFailsOverlappingWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1047,7 +1058,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1089,7 +1100,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Always Until
 
     @Test
-    func testConstraintsAlwaysFutureUntilPasses() async {
+    func testConstraintsAlwaysFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1119,7 +1130,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1139,11 +1150,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true U y = true}_{t <= 3 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
     }
 
     @Test
-    func testConstraintsAlwaysFutureUntilFailsUnsatisfied() async {
+    func testConstraintsAlwaysFutureUntilFailsUnsatisfied() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1173,7 +1186,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1199,7 +1212,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureUntilFailsBadBranch() async {
+    func testConstraintsAlwaysFutureUntilFailsBadBranch() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1229,7 +1242,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1256,7 +1269,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsAlwaysFutureUntilFailsBadSubBranch() async {
+    func testConstraintsAlwaysFutureUntilFailsBadSubBranch() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1286,7 +1299,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true), z: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1324,7 +1337,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testConstraintsLowerAlwaysFutureUntilPasses() async {
+    func testConstraintsLowerAlwaysFutureUntilPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1354,7 +1367,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1375,11 +1388,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true U y = true}_{t >= 3 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
     }
 
     @Test
-    func testConstraintsAlwaysFutureUntilFails() async {
+    func testConstraintsAlwaysFutureUntilFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1409,7 +1424,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1438,7 +1453,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Always Weak
 
     @Test
-    func testConstraintsAlwaysFutureWeakPasses() async {
+    func testConstraintsAlwaysFutureWeakPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1468,7 +1483,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: false)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1491,11 +1506,13 @@ struct TCTLModelCheckerConstraintsTests {
             {A x = true W y = true}_{t <= 2 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
     }
 
     @Test
-    func testConstraintsAlwaysFutureWeakFails() async {
+    func testConstraintsAlwaysFutureWeakFails() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1525,7 +1542,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1554,7 +1571,7 @@ struct TCTLModelCheckerConstraintsTests {
     // MARK: Eventually Next
 
     @Test
-    func testConstraintsEventuallyFutureNextPassesWithBadBranch() async {
+    func testConstraintsEventuallyFutureNextPassesWithBadBranch() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let aNode = Node(
             type: .read,
@@ -1584,7 +1601,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: false), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode, dNode],
                 edges: [
@@ -1607,7 +1624,9 @@ struct TCTLModelCheckerConstraintsTests {
             {E X x = true}_{t >= 0 us}
             """
         let specification = Specification(rawValue: specRaw)!
-        await #expect(throws: Never.self) { try await checker.check(structure: iterator, specification: specification) }
+        await #expect(throws: Never.self) {
+            try await checker.check(structure: iterator, specification: specification)
+        }
     }
 
     // MARK: Zero-cost cycles below a window
@@ -1620,7 +1639,7 @@ struct TCTLModelCheckerConstraintsTests {
     private func zeroCostCycleStructure(
         hasExit: Bool = true,
         exitHolds: Bool = true
-    ) -> KripkeStructureIterator {
+    ) async throws -> KripkeStructureIterator<InMemoryStore> {
         let aNode = Node(
             type: .read,
             currentState: a,
@@ -1648,7 +1667,7 @@ struct TCTLModelCheckerConstraintsTests {
                 Edge(target: cNode, cost: Cost(time: ScientificQuantity(amount: 3, unit: .us), energy: .zero))
             )
         }
-        return KripkeStructureIterator(
+        return try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [aNode, bNode, cNode],
                 edges: [
@@ -1662,7 +1681,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testZeroCostCycleBelowWindowPasses() async {
+    func testZeroCostCycleBelowWindowPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let specification = Specification(
             rawValue: "// spec:language VHDL\n\n{A G x = true}_{t >= 4 us}"
@@ -1676,7 +1695,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testZeroCostCycleBelowWindowStillChecksTheWindow() async {
+    func testZeroCostCycleBelowWindowStillChecksTheWindow() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let specification = Specification(
             rawValue: "// spec:language VHDL\n\n{A G x = true}_{t >= 4 us}"
@@ -1699,7 +1718,7 @@ struct TCTLModelCheckerConstraintsTests {
     ///
     /// The first node costs `3 us` to leave and the second `1 us`, so only the second node is within
     /// `3 us` of the start and the third node is outside the window.
-    private func quantifiedOperandStructure() -> KripkeStructureIterator {
+    private func quantifiedOperandStructure() async throws -> KripkeStructureIterator<InMemoryStore> {
         func node(_ state: String, x: Bool) -> Node {
             let name = VariableName(rawValue: state)!
             return Node(
@@ -1715,7 +1734,7 @@ struct TCTLModelCheckerConstraintsTests {
         let third = node("S2", x: false)
         let threeus = Cost(time: ScientificQuantity(amount: 3, unit: .us), energy: .zero)
         let oneus = Cost(time: .oneus, energy: .zero)
-        return KripkeStructureIterator(
+        return try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [first, second, third],
                 edges: [
@@ -1733,13 +1752,16 @@ struct TCTLModelCheckerConstraintsTests {
     /// Every node within `3 us` of the start is followed by a node where `A G x = true` must hold. That
     /// does not hold at the second node because the path leaves the window and reaches a node without `x`.
     @Test
-    func testQuantifiedOperandOfNextIsNotConstrained() async {
+    func testQuantifiedOperandOfNextIsNotConstrained() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore(), maxConcurrency: 1)
         let specification = Specification(
             rawValue: "// spec:language VHDL\n\n{A X A G x = true}_{t <= 3 us}"
         )!
         let rawError = await #expect(throws: (any Error).self) {
-            try await checker.check(structure: self.quantifiedOperandStructure(), specification: specification)
+            try await checker.check(
+                structure: self.quantifiedOperandStructure(),
+                specification: specification
+            )
         }
         guard case .unsatisfied = rawError as? ModelCheckerError else {
             Issue.record("Expected unsatisfied ModelCheckerError, got \(String(describing: rawError))")
@@ -1749,13 +1771,16 @@ struct TCTLModelCheckerConstraintsTests {
 
     /// The operand of the `A X` holds when the path stays within the property.
     @Test
-    func testQuantifiedOperandOfNextHolds() async {
+    func testQuantifiedOperandOfNextHolds() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore(), maxConcurrency: 1)
         let specification = Specification(
             rawValue: "// spec:language VHDL\n\n{A X A F x = false}_{t <= 3 us}"
         )!
         await #expect(throws: Never.self) {
-            try await checker.check(structure: self.quantifiedOperandStructure(), specification: specification)
+            try await checker.check(
+                structure: self.quantifiedOperandStructure(),
+                specification: specification
+            )
         }
     }
 
@@ -1767,7 +1792,7 @@ struct TCTLModelCheckerConstraintsTests {
     /// energy is not constrained, so the energy accumulated by the loop has to be ignored when recognising
     /// that the node has been visited.
     @Test
-    func testUnconstrainedCostDoesNotPreventCycleDetection() async {
+    func testUnconstrainedCostDoesNotPreventCycleDetection() async throws {
         let node = Node(
             type: .read,
             currentState: a,
@@ -1775,7 +1800,7 @@ struct TCTLModelCheckerConstraintsTests {
             nextState: a,
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [node],
                 edges: [node: [Edge(target: node, cost: Cost(time: .zero, energy: .tenuJ))]],
@@ -1798,7 +1823,7 @@ struct TCTLModelCheckerConstraintsTests {
     /// The nodes cost `3 us` and `1 us` to leave, so the operand `!(x = true)` is reached at the same node
     /// at different accumulated costs. Every path satisfies the `A U`, so its negation must fail.
     @Test
-    func testNegatedOperandInWindowCompletesTheSession() async {
+    func testNegatedOperandInWindowCompletesTheSession() async throws {
         let n0 = Node(
             type: .read,
             currentState: a,
@@ -1814,7 +1839,7 @@ struct TCTLModelCheckerConstraintsTests {
             properties: [x: .boolean(value: true), y: .boolean(value: true)]
         )
         let threeus = Cost(time: ScientificQuantity(amount: 3, unit: .us), energy: .zero)
-        let iterator = KripkeStructureIterator(
+        let iterator = try await KripkeStructureIterator(
             structure: KripkeStructure(
                 nodes: [n0, n1],
                 edges: [
@@ -1838,7 +1863,7 @@ struct TCTLModelCheckerConstraintsTests {
     }
 
     @Test
-    func testZeroCostCycleThatNeverReachesWindowPasses() async {
+    func testZeroCostCycleThatNeverReachesWindowPasses() async throws {
         let checker = TCTLModelChecker(store: InMemoryDataStore())
         let specification = Specification(
             rawValue: "// spec:language VHDL\n\n{A F y = false}_{t >= 4 us}"
