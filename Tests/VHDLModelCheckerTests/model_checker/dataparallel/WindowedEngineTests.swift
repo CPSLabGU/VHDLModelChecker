@@ -380,9 +380,9 @@ struct WindowedEngineTests {
             let plan = try #require(
                 FormulaPlan(expression: requirement.normalised, granularities: granularities)
             )
-            let expected = try await makeEngine(on: iterator, backend: CPUFixpointBackend())
-                .satisfiedNodes(plan)
-            let actual = try await makeEngine(on: iterator, backend: backend).satisfiedNodes(plan)
+            let (cpuEngine, testEngine) = try await makeEngines(on: iterator, backend: backend)
+            let expected = try await cpuEngine.satisfiedNodes(plan)
+            let actual = try await testEngine.satisfiedNodes(plan)
             let snapshot = try await ExplicitStructure(iterator: iterator)
             let description = try await describe(iterator, snapshot: snapshot)
             #expect(
@@ -390,6 +390,35 @@ struct WindowedEngineTests {
                 "\(configuration) seed \(seed) case \(index): \(requirement.rawValue)\n\(description)"
             )
         }
+    }
+
+    /// Create CPU and alternate engines over the same node index mapping.
+    private func makeEngines<Backend: FixpointBackend>(
+        on iterator: KripkeStructureIterator<InMemoryStore>,
+        backend: Backend
+    ) async throws -> (DataParallelEngine<CPUFixpointBackend>, DataParallelEngine<Backend>) {
+        let table = try await LeafNodeTable(structure: iterator)
+        let structure = try await CompactKripkeStructure(structure: iterator, nodeIndexes: table.nodeIndexes)
+        let leaves = try await NodeLeafTruth(structure: iterator, nodeIndexes: table.nodeIndexes)
+        var costs: [ConstraintSymbol: NodeCosts] = [:]
+        for symbol in [ConstraintSymbol.timeSymbol, .energySymbol] {
+            if let nodeCosts = try await NodeCosts(
+                structure: iterator,
+                nodeIndexes: table.nodeIndexes,
+                symbol: symbol
+            ) {
+                costs[symbol] = nodeCosts
+            }
+        }
+        return (
+            DataParallelEngine(
+                structure: structure,
+                leaves: leaves,
+                backend: CPUFixpointBackend(),
+                costs: costs
+            ),
+            DataParallelEngine(structure: structure, leaves: leaves, backend: backend, costs: costs)
+        )
     }
 
     #if canImport(Metal)
