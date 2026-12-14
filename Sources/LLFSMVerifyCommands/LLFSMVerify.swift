@@ -222,11 +222,12 @@ public struct LLFSMVerify: AsyncParsableCommand {
         guard requirements.count == (try specRaw.count) else {
             throw ModelCheckerError.internalError
         }
-        print("Loading Kripke structure...")
+        print("Loading Kripke structure store...")
         let store = try SQLiteStore(fileURL: storeURL, reset: false)
         print("Done!")
         let modelChecker = VHDLModelChecker()
         do {
+            print("Calling verify")
             try await modelChecker.verify(
                 structure: store,
                 against: requirements,

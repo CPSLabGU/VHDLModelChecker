@@ -89,8 +89,12 @@ actor KripkeStructureIterator<T> where T: KripkeStructureStore {
         var minEnergyExponent = Int.max
         var minTimeExponent = Int.max
         var cursor: StoreCursor?
+        print("Calculating granularities...")
+        let pageSize = 4096
+        let pageCount = try await (store.nodeCount + pageSize - 1) / pageSize
+        var pageNumber = 1
         repeat {
-            let page = try await store.edges(after: cursor, limit: 1024)
+            let page = try await store.edges(after: cursor, limit: pageSize)
             page.items.forEach {
                 let costs = $0.edges.lazy.map(\.cost)
                 let energyCosts = costs.map(\.energy).filter { $0.coefficient != 0 }
@@ -104,8 +108,13 @@ actor KripkeStructureIterator<T> where T: KripkeStructureStore {
                     minTimeExponent = min(minTimeExponent, minTime)
                 }
             }
+            FileHandle.standardOutput.write(
+                Data("\r|---Processed page \(pageNumber)/\(pageCount)\u{1B}[K".utf8)
+            )
+            pageNumber += 1
             cursor = page.nextCursor
         } while cursor != nil
+        print("\nDone")
         let timeGranularity =
             minTimeExponent != .max
             ? ScientificQuantity(coefficient: 5, exponent: minTimeExponent - 2) : .zero

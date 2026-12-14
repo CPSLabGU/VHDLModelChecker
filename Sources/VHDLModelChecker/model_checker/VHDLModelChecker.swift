@@ -88,9 +88,12 @@ public struct VHDLModelChecker {
         case .inMemory:
             var evaluator: LeafJobBatchEvaluator?
             if engine == .GPU {
+                print("Trying to use the GPU engine.")
                 evaluator = LeafJobBatchEvaluator.gpu()
                 if evaluator == nil {
                     print("The GPU engine is not available on this system. Falling back to the CPU.")
+                } else {
+                    print("Successfully initialized the GPU engine.")
                 }
             }
             let profile = ProcessInfo.processInfo.environment[profileEnvironmentVariable] != nil
@@ -131,9 +134,12 @@ public struct VHDLModelChecker {
         algorithm: VerificationAlgorithm = .jobs,
         engine: Engine = .default
     ) async throws where Store: KripkeStructureStore {
+        print("Creating iterator...")
         let iterator = try await KripkeStructureIterator(store: structure)
+        print("Done!")
         let clock = ContinuousClock()
         var verifier: DataParallelVerifier?
+        print("Starting verification.")
         let elapsedTime = try await clock.measure {
             for requirement in specification {
                 switch requirement {
