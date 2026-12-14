@@ -144,7 +144,7 @@ class KripkeStructureTestable {
     // swiftlint:enable implicitly_unwrapped_optional
 
     /// Initialise the failure count node before every test.
-    init() {
+    init() async throws {
         failureCount2Node = Self.kripkeStructure.nodes.lazy.first { (node: Node) -> Bool in
             node.properties[.failureCount] == .integer(value: 2)
         }

@@ -18,11 +18,6 @@ final class ConstrainedExpressionTests: KripkeStructureTestable {
         [.timeSymbol: timeGranularity, .energySymbol: energyGranularity]
     }
 
-    /// Call parent initialiser.
-    override init() {
-        super.init()
-    }
-
     /// Create a constrained expression from a raw value.
     private func constrainedExpression(_ rawValue: String) -> ConstrainedExpression {
         // swiftlint:disable:next force_unwrapping

@@ -2,6 +2,7 @@ import Foundation
 import TCTLParser
 import Testing
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 @testable import VHDLModelChecker
 import VHDLParsing
 
@@ -30,6 +31,9 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     /// The model checker to use when verifying the specification.
     let modelChecker = VHDLModelChecker()
 
+    /// The store that contains the kripke structure.
+    let store: InMemoryStore
+
     /// A specification that is always satisfied.
     var trueSpecification: RequirementsSpecification {
         // swiftlint:disable:next force_unwrapping
@@ -43,18 +47,20 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     }
 
     /// Initialise the test data before every test.
-    override init() {
+    override init() async throws {
         // swiftlint:disable:next force_unwrapping
         specification = .tctl(specification: Specification(rawValue: specRaw)!)
-        super.init()
+        store = InMemoryStore()
+        try await store.load(structure: VHDLModelCheckerTests.kripkeStructure)
+        try await super.init()
     }
 
     /// Test a satisfied specification passes using the default in-memory store.
     @Test
-    func verifyPassesByDefault() async {
+    func verifyPassesByDefault() async throws {
         await #expect(throws: Never.self) {
             try await modelChecker.verify(
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 against: [trueSpecification]
             )
         }
@@ -65,7 +71,7 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     func verifyPassesInMemory() async {
         await #expect(throws: Never.self) {
             try await modelChecker.verify(
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 against: [trueSpecification, trueSpecification],
                 store: .inMemory
             )
@@ -77,7 +83,7 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     func verifyUnsatisfiedReportsCounterExample() async {
         let error = await #expect(throws: ModelCheckerError.self) {
             try await modelChecker.verify(
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 against: [specification],
                 store: .inMemory
             )
@@ -93,7 +99,7 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     @Test
     func verifyEmptySpecificationPasses() async {
         await #expect(throws: Never.self) {
-            try await modelChecker.verify(structure: VHDLModelCheckerTests.kripkeStructure, against: [])
+            try await modelChecker.verify(structure: store, against: [])
         }
     }
 
@@ -102,7 +108,7 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     func verifyUnsatisfiedThrows() async {
         await #expect(throws: (any Error).self) {
             try await modelChecker.verify(
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 against: [falseSpecification]
             )
         }
@@ -113,7 +119,7 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     func verifyAnyUnsatisfiedThrows() async {
         await #expect(throws: (any Error).self) {
             try await modelChecker.verify(
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 against: [trueSpecification, falseSpecification, trueSpecification]
             )
         }
@@ -128,7 +134,7 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     ) async -> String {
         do {
             try await modelChecker.verify(
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 against: specifications,
                 algorithm: algorithm
             )
@@ -145,7 +151,7 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     func verifyPassesWithDataParallelAlgorithm() async {
         await #expect(throws: Never.self) {
             try await modelChecker.verify(
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 against: [trueSpecification, trueSpecification],
                 algorithm: .dataParallel
             )
@@ -157,7 +163,7 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     func verifyUnsatisfiedWithDataParallelAlgorithmReportsCounterExample() async {
         let error = await #expect(throws: ModelCheckerError.self) {
             try await modelChecker.verify(
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 against: [specification],
                 algorithm: .dataParallel
             )
@@ -200,7 +206,7 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
     func verifySQLiteNotSupported() async {
         await #expect(throws: UnrecoverableError.notSupported) {
             try await modelChecker.verify(
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 against: [trueSpecification],
                 store: .sqlite,
                 path: "test.db"
@@ -215,14 +221,14 @@ final class VHDLModelCheckerTests: KripkeStructureTestable {
         await #expect(throws: Never.self) {
             try await modelChecker.verify(
                 checker: checker,
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 specification: [trueSpecification]
             )
         }
         await #expect(throws: (any Error).self) {
             try await modelChecker.verify(
                 checker: checker,
-                structure: VHDLModelCheckerTests.kripkeStructure,
+                structure: store,
                 specification: [falseSpecification]
             )
         }

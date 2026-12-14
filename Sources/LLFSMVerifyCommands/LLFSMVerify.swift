@@ -56,7 +56,10 @@
 import ArgumentParser
 import Foundation
 import VHDLKripkeStructures
+import VHDLKripkeStructureStorage
 import VHDLModelChecker
+
+// swiftlint:disable type_body_length
 
 /// The main command line tool for verifying VHDL Kripke structures against requirements.
 public struct LLFSMVerify: AsyncParsableCommand {
@@ -68,18 +71,14 @@ public struct LLFSMVerify: AsyncParsableCommand {
         version: "0.2.0"
     )
 
-    /// Whether the structure path is a URL to a machine.
-    @Flag(help: "Whether the structure path is a URL to a machine.")
-    public var machine = false
-
     // swiftlint:disable line_length
 
     /// The location of the Kripke structure.
     @Argument(
         help:
-            "The location of the Kripke structure. This path may also be a URL to a machine by specifying the --machine flag"
+            "The location of the LLFSM resource or kripke structure to verify."
     )
-    public var structurePath: String
+    public var path: String
 
     // swiftlint:enable line_length
 
@@ -166,18 +165,85 @@ public struct LLFSMVerify: AsyncParsableCommand {
         }
     }
 
+    /// The URL to the path file or directory.
+    @inlinable public var pathURL: URL {
+        let manager = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard manager.fileExists(atPath: self.path, isDirectory: &isDirectory) else {
+            fatalError("Invalid path: \(self.path)")
+        }
+        return URL(fileURLWithPath: self.path, isDirectory: isDirectory.boolValue)
+    }
+
+    /// Whether the path points to an LLFSM resource
+    @inlinable public var machine: Bool {
+        let url = self.pathURL
+        let lastComponent = url.lastPathComponent
+        return url.hasDirectoryPath && lastComponent.hasSuffix(".machine")
+            || lastComponent.hasSuffix(".arrangement")
+    }
+
+    /// The path to the kripke structure.
+    @inlinable public var structureURL: URL {
+        let path = self.pathURL
+        guard path.hasDirectoryPath else {
+            return path
+        }
+        let lastComponent = path.lastPathComponent
+        if lastComponent.hasSuffix(".machine") {
+            return path.appendingPathComponent("output.json", isDirectory: false)
+        }
+        if lastComponent.hasSuffix(".arrangement") {
+            let name = lastComponent.dropLast(".arrangement".count)
+            return path.appendingPathComponent("\(name).db", isDirectory: false)
+        }
+        fatalError("Unsupported structure path: \(path.path)")
+    }
+
     /// Create a new instance of the command.
     public init() {}
 
     /// The main run function.
     @inlinable
     public func run() async throws {
-        let baseURL = URL(fileURLWithPath: structurePath, isDirectory: machine)
-        let structureURL =
-            machine
-            ? baseURL.appendingPathComponent("output.json", isDirectory: false)
-            : baseURL
-        try await self.verify(structureURL: structureURL)
+        let url = self.structureURL
+        let lastComponent = url.lastPathComponent
+        if lastComponent.hasSuffix(".json") {
+            try await self.verify(structureURL: url)
+        } else {
+            try await self.verify(storeURL: url)
+        }
+    }
+
+    /// Verify from disk-based kripke structure store.
+    @inlinable
+    func verify(storeURL: URL) async throws {
+        let requirements = try specRaw.compactMap { RequirementsSpecification(rawValue: $0) }
+        guard requirements.count == (try specRaw.count) else {
+            throw ModelCheckerError.internalError
+        }
+        print("Loading Kripke structure...")
+        let store = try SQLiteStore(fileURL: storeURL, reset: false)
+        print("Done!")
+        let modelChecker = VHDLModelChecker()
+        do {
+            try await modelChecker.verify(
+                structure: store,
+                against: requirements,
+                store: self.store,
+                path: self.actualStorePath,
+                algorithm: self.algorithm
+            )
+        } catch let error as ModelCheckerError {
+            try await handleError(error: error, structure: store)
+            throw error
+        } catch {
+            throw error
+        }
+        guard writeGraphviz else {
+            return
+        }
+        try writeGraphvizFile(rawValue: try await store.graphviz)
     }
 
     /// Verify the structure against the requirements.
@@ -187,22 +253,27 @@ public struct LLFSMVerify: AsyncParsableCommand {
         guard requirements.count == (try specRaw.count) else {
             throw ModelCheckerError.internalError
         }
-        let structureData = try Data(contentsOf: structureURL)
         let decoder = JSONDecoder()
         print("Loading Kripke structure...")
-        let structure = try decoder.decode(KripkeStructure.self, from: structureData)
+        let store = try await {
+            let structureData = try Data(contentsOf: structureURL)
+            let structure = try decoder.decode(KripkeStructure.self, from: structureData)
+            let store = InMemoryStore()
+            try await store.load(structure: structure)
+            return store
+        }()
         print("Done!")
         let modelChecker = VHDLModelChecker()
         do {
             try await modelChecker.verify(
-                structure: structure,
+                structure: store,
                 against: requirements,
                 store: self.store,
                 path: self.actualStorePath,
                 algorithm: self.algorithm
             )
         } catch let error as ModelCheckerError {
-            try handleError(error: error, structure: structure)
+            try await handleError(error: error, structure: store)
             throw error
         } catch {
             throw error
@@ -210,7 +281,7 @@ public struct LLFSMVerify: AsyncParsableCommand {
         guard writeGraphviz else {
             return
         }
-        try writeGraphvizFile(rawValue: structure.graphviz)
+        try writeGraphvizFile(rawValue: try await store.graphviz)
     }
 
     /// Write the graphviz file.
@@ -219,7 +290,7 @@ public struct LLFSMVerify: AsyncParsableCommand {
         let diagram = Data(rawValue.utf8)
         let url: URL
         if machine {
-            let verificationFolder = URL(fileURLWithPath: structurePath, isDirectory: true)
+            let verificationFolder = URL(fileURLWithPath: self.path, isDirectory: true)
                 .appendingPathComponent("build/verification", isDirectory: true)
             let manager = FileManager.default
             var isDirectory: ObjCBool = false
@@ -230,7 +301,7 @@ public struct LLFSMVerify: AsyncParsableCommand {
             if !isDirectory.boolValue {
                 throw ModelCheckerError.internalError
             }
-            url = URL(fileURLWithPath: structurePath, isDirectory: true)
+            url = URL(fileURLWithPath: self.path, isDirectory: true)
                 .appendingPathComponent("build/verification/graph.dot", isDirectory: false)
         } else {
             url = URL(fileURLWithPath: "graph.dot", isDirectory: false)
@@ -240,7 +311,7 @@ public struct LLFSMVerify: AsyncParsableCommand {
 
     /// Handle the error.
     @inlinable
-    func handleError(error: ModelCheckerError, structure: KripkeStructure) throws {
+    func handleError<T>(error: ModelCheckerError, structure: T) async throws where T: KripkeStructureStore {
         guard writeGraphviz, case .unsatisfied(let branch, let expression, let base) = error else {
             return
         }
@@ -255,30 +326,34 @@ public struct LLFSMVerify: AsyncParsableCommand {
             expression: expression,
             base: base
         )
-        try createGraphvizFile(for: counterBranch, error: newError, structure: structure)
+        try await createGraphvizFile(for: counterBranch, error: newError, structure: structure)
     }
 
     /// Write the branch to a graphviz file.
     @inlinable
-    func writeBranch(for branch: [Node], error: Error, structure: KripkeStructure) throws {
+    func writeBranch<T>(for branch: [Node], error: Error, structure: T) async throws
+    where T: KripkeStructureStore {
         guard let initialNode = branch.first else {
             return
         }
         var edges: [Node: [Edge]] = [:]
         let branchSet = Set(branch)
         var lastNode = initialNode
-        try branch.dropFirst()
-            .forEach { node in
-                guard let edge = structure.edges[lastNode]?.first(where: { $0.target == node }) else {
-                    throw ModelCheckerError.internalError
-                }
-                defer { lastNode = node }
-                guard let currentEdges = edges[lastNode] else {
-                    edges[lastNode] = [edge]
-                    return
-                }
-                edges[lastNode] = Array(Set(currentEdges + [edge]))
+        for node in branch.dropFirst() {
+            guard let lastNodeID = try await structure.id(node: lastNode) else {
+                throw ModelCheckerError.internalError
             }
+            let allEdges = try await structure.edges(node: lastNodeID)
+            guard let edge = allEdges.first(where: { $0.target == node }) else {
+                throw ModelCheckerError.internalError
+            }
+            defer { lastNode = node }
+            guard let currentEdges = edges[lastNode] else {
+                edges[lastNode] = [edge]
+                continue
+            }
+            edges[lastNode] = Array(Set(currentEdges + [edge]))
+        }
         let newStructure = KripkeStructure(
             nodes: Array(branchSet),
             edges: edges,
@@ -289,7 +364,9 @@ public struct LLFSMVerify: AsyncParsableCommand {
 
     /// Write the structure to a graphviz file.
     @inlinable
-    func writeStructure(for branch: [Node], error: Error, structure: KripkeStructure) throws {
+    func writeStructure<T>(for branch: [Node], error: Error, structure: T) async throws
+    where T: KripkeStructureStore {
+        let structure = try await KripkeStructure(store: structure)
         let branchNodes = Set(branch)
         let nodeKeys = Dictionary(uniqueKeysWithValues: structure.nodes.enumerated().map { ($1, $0) })
         let nodesString = nodeKeys.lazy.sorted { $0.value < $1.value }
@@ -337,12 +414,15 @@ public struct LLFSMVerify: AsyncParsableCommand {
 
     /// Create the graphviz file.
     @inlinable
-    func createGraphvizFile(for branch: [Node], error: Error, structure: KripkeStructure) throws {
+    func createGraphvizFile<T>(for branch: [Node], error: Error, structure: T) async throws
+    where T: KripkeStructureStore {
         guard entireStructure else {
-            try writeBranch(for: branch, error: error, structure: structure)
+            try await writeBranch(for: branch, error: error, structure: structure)
             return
         }
-        try writeStructure(for: branch, error: error, structure: structure)
+        try await writeStructure(for: branch, error: error, structure: structure)
     }
 
 }
+
+// swiftlint:enable type_body_length

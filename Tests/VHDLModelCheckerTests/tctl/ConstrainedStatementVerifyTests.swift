@@ -111,11 +111,6 @@ final class ConstrainedStatementVerifyTests: KripkeStructureTestable {
     /// The granularity used for the max and min tests.
     private let granularity = ScientificQuantity(amount: 1, unit: .us)
 
-    /// Call parent initialiser.
-    override init() {
-        super.init()
-    }
-
     /// Test the `constraint` computed property.
     @Test
     func testConstraint() {

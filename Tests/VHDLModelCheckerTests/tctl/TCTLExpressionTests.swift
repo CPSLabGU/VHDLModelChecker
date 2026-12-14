@@ -51,11 +51,6 @@ final class TCTLExpressionTests: KripkeStructureTestable {
         ConstrainedStatement.greaterThan(constraint: Constraint.energy(amount: 15, unit: .uJ)),
     ]
 
-    /// Call parent initialiser.
-    override init() {
-        super.init()
-    }
-
     /// Create a constrained expression.
     private func constrained(_ expression: GloballyQuantifiedExpression) -> Expression {
         .constrained(expression: ConstrainedExpression(expression: expression, constraints: constraints))

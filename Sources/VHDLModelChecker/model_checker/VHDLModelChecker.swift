@@ -76,14 +76,14 @@ public struct VHDLModelChecker {
     ///     engine requires Metal and falls back to the CPU when it is unavailable.
     ///   - algorithm: The algorithm used to check the requirements. The data-parallel algorithm is faster
     ///     on large structures and uses `engine` to choose the hardware that it runs on.
-    public func verify(
-        structure: KripkeStructure,
+    public func verify<T>(
+        structure: T,
         against specification: [RequirementsSpecification],
         store: VerificationStore = .inMemory,
         path: String? = nil,
         engine: Engine = .default,
         algorithm: VerificationAlgorithm = .jobs
-    ) async throws {
+    ) async throws where T: KripkeStructureStore {
         switch store {
         case .inMemory:
             var evaluator: LeafJobBatchEvaluator?
@@ -124,14 +124,14 @@ public struct VHDLModelChecker {
     ///   - specification: The requirements to verify against the VHDL LLFSM.
     ///   - algorithm: The algorithm used to check the requirements.
     ///   - engine: The hardware that the data-parallel algorithm runs on.
-    func verify<T>(
+    func verify<T, Store>(
         checker: TCTLModelChecker<T>,
-        structure: KripkeStructure,
+        structure: Store,
         specification: [RequirementsSpecification],
         algorithm: VerificationAlgorithm = .jobs,
         engine: Engine = .default
-    ) async throws {
-        let iterator = try await KripkeStructureIterator(structure: structure)
+    ) async throws where Store: KripkeStructureStore {
+        let iterator = try await KripkeStructureIterator(store: structure)
         let clock = ContinuousClock()
         var verifier: DataParallelVerifier?
         let elapsedTime = try await clock.measure {

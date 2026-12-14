@@ -12,11 +12,6 @@ final class ConditionalExpressionTests: KripkeStructureTestable {
         variable: .variable(reference: .variable(name: .failureCount))
     )
 
-    /// Call parent initialiser.
-    override init() {
-        super.init()
-    }
-
     /// A comparison of the failure count with an integer.
     private func failureCountEquals(_ value: Int) -> ConditionalExpression {
         .comparison(value: .equality(lhs: failureCount, rhs: .literal(value: .integer(value: value))))

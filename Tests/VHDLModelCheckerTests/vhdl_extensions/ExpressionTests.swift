@@ -20,11 +20,6 @@ final class ExpressionTests: KripkeStructureTestable {
 
     // swiftlint:enable force_unwrapping
 
-    /// Call parent initialiser.
-    override init() {
-        super.init()
-    }
-
     /// A reference to a variable.
     private func reference(_ name: VariableName) -> VHDLParsing.Expression {
         .reference(variable: .variable(reference: .variable(name: name)))
